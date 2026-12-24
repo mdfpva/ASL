@@ -1,0 +1,72 @@
+package com.mdfpva.wslandroid.core.proot
+
+import java.io.File
+
+/**
+ * Constrói as linhas de comando e o ambiente para invocar o PRoot embutido.
+ *
+ * Layout esperado em `nativeLibraryDir` (extraído do APK via jniLibs):
+ *   libproot.so, libtalloc.so, libandroid-shmem.so, libproot_loader.so
+ */
+class ProotCommandBuilder(
+    private val filesDir: File,
+    private val nativeLibraryDir: File,
+) {
+    val prootBinary: File get() = File(nativeLibraryDir, PROOT_LIBRARY)
+    val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
+    private val tmpDir: File get() = File(filesDir, "tmp")
+
+    /** Diretório de trabalho do processo anfitrião (Android). */
+    fun hostWorkingDir(): File = filesDir
+
+    /** Shell interativo (login shell) dentro do rootfs, ligado ao PTY. */
+    fun buildInteractiveCommand(
+        rootfsDir: File,
+        workDir: String = DEFAULT_WORK_DIR,
+    ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-l")
+
+    /** Comando não interativo: `sh -c "<shellCommand>"`. */
+    fun buildCommand(
+        rootfsDir: File,
+        shellCommand: String,
+        workDir: String = DEFAULT_WORK_DIR,
+    ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-c", shellCommand)
+
+    fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> = listOf(
+        prootBinary.absolutePath,
+        "-r", rootfsDir.absolutePath,
+        "-b", "/dev",
+        "-b", "/proc",
+        "-b", "/sys",
+        "-w", workDir,
+        "-0",
+    )
+
+    /**
+     * Ambiente limpo para o PRoot. O ambiente herdado da app Android (PATH do
+     * Termux, LD_PRELOAD, etc.) é deliberadamente descartado.
+     */
+    fun buildEnvironment(extra: Map<String, String> = emptyMap()): Map<String, String> {
+        tmpDir.mkdirs()
+        val env = linkedMapOf(
+            "HOME" to "/root",
+            "USER" to "root",
+            "SHELL" to DEFAULT_SHELL,
+            "TERM" to "xterm-256color",
+            "PATH" to GUEST_PATH,
+            "PROOT_TMP_DIR" to tmpDir.absolutePath,
+            "PROOT_LOADER" to loaderBinary.absolutePath,
+            "LD_LIBRARY_PATH" to nativeLibraryDir.absolutePath,
+        )
+        env.putAll(extra)
+        return env
+    }
+
+    companion object {
+        const val PROOT_LIBRARY = "libproot.so"
+        const val LOADER_LIBRARY = "libproot_loader.so"
+        const val DEFAULT_SHELL = "/bin/sh"
+        const val DEFAULT_WORK_DIR = "/root"
+        const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    }
+}
