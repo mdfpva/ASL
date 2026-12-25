@@ -38,6 +38,11 @@ class AppContainer(context: Context) {
     }
 
     val distroRepository: DistroRepository by lazy {
-        FileDistroRepository(filesDir)
+        FileDistroRepository(
+            baseDir = filesDir,
+            glibcCompatLibrary = {
+                appContext.assets.open("liblinkfix.aarch64.so").use { it.readBytes() }
+            },
+        )
     }
 }

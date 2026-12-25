@@ -320,20 +320,21 @@ Antes de submeter código, verificar:
 
 ## 🚀 Próximos Passos (Roadmap)
 
-1. **MVP (Semana 1-2):**
+1. **MVP (Semana 1-2):** ✅ concluído (`mvp-v0.1`)
    - Implementar download e extração de Alpine Linux (menor rootfs).
    - Criar wrapper básico do PRoot.
    - Implementar emulador de terminal simples (sem cores, com PTY via shim JNI).
 
-2. **Funcionalidades Core (Semana 3-4):**
-   - Adicionar suporte a múltiplas distros (Debian, Ubuntu).
-   - Implementar bind mounts para ficheiros do Android.
-   - Melhorar emulador de terminal (cores, PTY).
+2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.3.2`)
+   - ✅ Adicionar suporte a múltiplas distros (Debian, Ubuntu).
+   - ⏳ Implementar bind mounts para ficheiros do Android (próximo passo).
+   - ✅ Melhorar emulador de terminal (cores, PTY, reflow, zoom pinça,
+     seleção/cópia/colagem, histórico persistente).
 
 3. **Polimento (Semana 5-6):**
-   - Criar UI moderna com Jetpack Compose.
-   - Implementar gestor de ficheiros visual.
-   - Adicionar suporte a port forwarding.
+   - ✅ Criar UI moderna com Jetpack Compose (Distro Store + terminal).
+   - ⏳ Implementar gestor de ficheiros visual.
+   - ⏳ Adicionar suporte a port forwarding.
 
 4. **Avançado (Semana 7+):**
    - Suporte a interface gráfica (Termux:X11 integration).

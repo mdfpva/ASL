@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 
 /**
  * Implementação em sistema de ficheiros do [DistroRepository].
@@ -27,7 +28,8 @@ import java.io.IOException
 class FileDistroRepository(
     private val baseDir: File,
     private val downloader: RootfsDownloader = RootfsDownloader(),
-    private val extractor: RootfsExtractor = RootfsExtractor(),
+    glibcCompatLibrary: (() -> ByteArray)? = null,
+    private val extractor: RootfsExtractor = RootfsExtractor(compatLibrary = glibcCompatLibrary),
     private val sha256: (File) -> String = Sha256::ofFile,
 ) : DistroRepository {
 
@@ -37,17 +39,29 @@ class FileDistroRepository(
 
     override fun rootfsDir(distro: Distro): File = File(distrosDir, distro.id)
 
-    private fun versionFile(distro: Distro): File = File(metaDir, "${distro.id}.version")
+    private fun versionFile(distro: Distro): File = File(metaDir, "${distro.id}$VERSION_SUFFIX")
+
+    override fun installedIds(): Set<String> = metaDir.listFiles()
+        ?.filter { it.isFile && it.name.endsWith(VERSION_SUFFIX) }
+        ?.map { it.name.removeSuffix(VERSION_SUFFIX) }
+        ?.toSet()
+        ?: emptySet()
 
     override fun isInstalled(distro: Distro): Boolean {
         val marker = versionFile(distro)
         if (!marker.exists() || marker.readText().trim() != distro.version) return false
-        // Atenção: /bin/sh é um symlink ABSOLUTO -> /bin/busybox, que não
-        // resolve a partir do sistema anfitrião (Android); por isso validamos
-        // o busybox real e a versão do Alpine.
+        // Os symlinks absolutos do rootfs (ex.: /bin/sh -> /bin/busybox ou
+        // -> /bin/dash) NÃO resolvem a partir do sistema anfitrião (Android).
+        // Por isso validamos entradas que existem em todas as distros sem seguir
+        // o link: `/bin/sh` e `/etc/os-release`.
         val rootfs = rootfsDir(distro)
-        return File(rootfs, "bin/busybox").exists() &&
-            File(rootfs, "etc/alpine-release").exists()
+        return entryExists(rootfs, "bin/sh") && entryExists(rootfs, "etc/os-release")
+    }
+
+    /** True se o caminho existir no rootfs (regular, diretório ou symlink, mesmo pendente). */
+    private fun entryExists(rootfs: File, relativePath: String): Boolean {
+        val path = File(rootfs, relativePath).toPath()
+        return Files.isRegularFile(path) || Files.isDirectory(path) || Files.isSymbolicLink(path)
     }
 
     override fun install(distro: Distro): Flow<InstallState> = flow {
@@ -73,7 +87,7 @@ class FileDistroRepository(
                     emit(InstallState.Downloading(progress.bytesRead, progress.totalBytes))
                 }
                 if (!partial.renameTo(archive)) {
-                    throw IOException("Não foi possível finalizar o download do rootfs.")
+                    throw IOException("Could not finish downloading the rootfs.")
                 }
             }
 
@@ -83,7 +97,7 @@ class FileDistroRepository(
                 archive.delete()
                 emit(
                     InstallState.Error(
-                        "A verificação SHA256 falhou. O ficheiro transferido está corrompido; tenta novamente.",
+                        "SHA256 verification failed. The downloaded file is corrupted; please try again.",
                     ),
                 )
                 return@flow
@@ -105,12 +119,21 @@ class FileDistroRepository(
             if (extractionStarted) rootfs.deleteRecursively()
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Falha ao instalar ${distro.id}", e)
+            Log.e(TAG, "Failed to install ${distro.id}", e)
             partial.delete()
             if (extractionStarted) rootfs.deleteRecursively()
-            emit(InstallState.Error(e.message ?: "Erro inesperado durante a instalação."))
+            emit(InstallState.Error(e.message ?: "Unexpected error during installation."))
         }
     }.flowOn(Dispatchers.IO)
+
+    override suspend fun ensurePrepared(distro: Distro): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (isInstalled(distro)) {
+                extractor.prepareRootfs(rootfsDir(distro))
+            }
+            Unit
+        }
+    }
 
     override suspend fun uninstall(distro: Distro): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -122,5 +145,6 @@ class FileDistroRepository(
 
     private companion object {
         const val TAG = "FileDistroRepository"
+        const val VERSION_SUFFIX = ".version"
     }
 }

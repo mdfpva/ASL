@@ -6,18 +6,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.mdfpva.wslandroid.AppContainer
-import com.mdfpva.wslandroid.presentation.home.HomeScreen
-import com.mdfpva.wslandroid.presentation.home.HomeViewModel
+import com.mdfpva.wslandroid.domain.model.DistroCatalog
+import com.mdfpva.wslandroid.presentation.distrostore.DistroStoreScreen
+import com.mdfpva.wslandroid.presentation.distrostore.DistroStoreViewModel
 import com.mdfpva.wslandroid.presentation.terminal.TerminalScreen
 import com.mdfpva.wslandroid.presentation.terminal.TerminalViewModel
 
 private object Routes {
-    const val HOME = "home"
-    const val TERMINAL = "terminal"
+    const val STORE = "store"
+    const val TERMINAL = "terminal/{distroId}"
+    const val TERMINAL_ARG = "distroId"
+
+    fun terminal(distroId: String): String = "terminal/$distroId"
 }
 
 @Composable
@@ -29,32 +35,48 @@ fun WslAndroidApp(
 
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME,
+        startDestination = Routes.STORE,
         modifier = modifier,
     ) {
-        composable(Routes.HOME) {
-            val homeViewModel: HomeViewModel = viewModel(
-                factory = HomeViewModel.factory(container.distroRepository),
+        composable(Routes.STORE) {
+            val storeViewModel: DistroStoreViewModel = viewModel(
+                factory = DistroStoreViewModel.factory(container.distroRepository),
             )
-            val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+            val uiState by storeViewModel.uiState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(homeViewModel) {
-                homeViewModel.events.collect { event ->
-                    if (event is HomeViewModel.HomeEvent.OpenTerminal) {
-                        navController.navigate(Routes.TERMINAL) { launchSingleTop = true }
+            LaunchedEffect(storeViewModel) {
+                storeViewModel.events.collect { event ->
+                    when (event) {
+                        is DistroStoreViewModel.StoreEvent.OpenTerminal -> {
+                            navController.navigate(Routes.terminal(event.distroId)) {
+                                launchSingleTop = true
+                            }
+                        }
                     }
                 }
             }
 
-            HomeScreen(
+            DistroStoreScreen(
                 uiState = uiState,
-                onStartClick = homeViewModel::onStartClicked,
+                onInstallClick = storeViewModel::onInstallClick,
+                onOpenTerminalClick = { distroId ->
+                    navController.navigate(Routes.terminal(distroId)) { launchSingleTop = true }
+                },
+                onUninstallClick = storeViewModel::onUninstallClick,
             )
         }
 
-        composable(Routes.TERMINAL) {
+        composable(
+            route = Routes.TERMINAL,
+            arguments = listOf(
+                navArgument(Routes.TERMINAL_ARG) { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+            val distroId = backStackEntry.arguments?.getString(Routes.TERMINAL_ARG)
+            val distro = distroId?.let { DistroCatalog.byId(it) } ?: DistroCatalog.alpine
+
             val terminalViewModel: TerminalViewModel = viewModel(
-                factory = TerminalViewModel.factory(container),
+                factory = TerminalViewModel.factory(container, distro),
             )
             val uiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -65,7 +87,6 @@ fun WslAndroidApp(
                 onTab = terminalViewModel::sendTab,
                 onEscape = terminalViewModel::sendEscape,
                 onResize = terminalViewModel::resize,
-                onBack = { navController.popBackStack() },
             )
         }
     }

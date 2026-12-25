@@ -12,8 +12,8 @@ android {
         applicationId = "com.mdfpva.wslandroid"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionCode = 3
+        versionName = "0.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -67,6 +67,7 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
 
     implementation(libs.apache.commons.compress)
+    implementation(libs.tukaani.xz)
 
     testImplementation(libs.junit)
 

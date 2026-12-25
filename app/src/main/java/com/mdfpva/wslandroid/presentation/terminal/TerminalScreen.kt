@@ -1,56 +1,84 @@
 package com.mdfpva.wslandroid.presentation.terminal
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mdfpva.wslandroid.domain.model.DistroCatalog
+import androidx.compose.ui.viewinterop.AndroidView
+import com.mdfpva.wslandroid.core.terminal.TerminalCell
+import com.mdfpva.wslandroid.core.terminal.TerminalEmulator
+import com.mdfpva.wslandroid.core.terminal.TerminalKeys
+import com.mdfpva.wslandroid.core.terminal.TerminalSelection
+import com.mdfpva.wslandroid.core.terminal.TerminalSnapshot
+import com.mdfpva.wslandroid.core.terminal.selectedTerminalText
+import com.mdfpva.wslandroid.core.terminal.wordSelectionAt
 import com.mdfpva.wslandroid.presentation.theme.WslAndroidTheme
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
-private val TerminalBackground = Color(0xFF0D1117)
-private val TerminalForeground = Color(0xFFE6EDF3)
+private val TerminalBackground = Color(TerminalCell.DEFAULT_BG)
+private val TerminalForeground = Color(TerminalCell.DEFAULT_FG)
+private val SelectionBackground = 0xFF264F78.toInt()
+private val SelectionHandleColor = Color(0xFF4FC1FF)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalScreen(
     uiState: TerminalUiState,
@@ -59,46 +87,205 @@ fun TerminalScreen(
     onTab: () -> Unit,
     onEscape: () -> Unit,
     onResize: (rows: Int, cols: Int) -> Unit,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var input by rememberSaveable { mutableStateOf("") }
-    val scrollState = rememberScrollState()
+    val context = LocalContext.current
     val density = LocalDensity.current
+    var ctrlArmed by remember { mutableStateOf(false) }
+    var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var scrollOffset by remember { mutableIntStateOf(0) }
+    var fontScale by remember { mutableFloatStateOf(1f) }
+    var selection by remember { mutableStateOf<TerminalSelection?>(null) }
+    var dragBasePoint by remember { mutableStateOf(Offset.Zero) }
+    var dragFixedLine by remember { mutableIntStateOf(0) }
+    var dragFixedCol by remember { mutableIntStateOf(0) }
+    val currentOnSend by rememberUpdatedState(onSend)
+    val currentOnResize by rememberUpdatedState(onResize)
+    val snapshot = uiState.snapshot
+    val textStyle = remember(fontScale) {
+        TextStyle(
+            fontFamily = FontFamily.Monospace,
+            fontSize = (FONT_SIZE_SP * fontScale).sp,
+            lineHeight = (LINE_HEIGHT_SP * fontScale).sp,
+        )
+    }
+    val textMeasurer = rememberTextMeasurer()
+    val lineMetrics = remember(textMeasurer, textStyle, density.density, density.fontScale) {
+        val single = textMeasurer.measure(AnnotatedString("M"), style = textStyle, softWrap = false)
+        val double = textMeasurer.measure(AnnotatedString("M\nM"), style = textStyle, softWrap = false)
+        val sample = textMeasurer.measure(
+            AnnotatedString("M".repeat(64)),
+            style = textStyle,
+            softWrap = false,
+        )
+        TerminalLineMetrics(
+            firstLinePx = single.size.height.toFloat(),
+            lineAdvancePx = (double.size.height - single.size.height).toFloat().coerceAtLeast(1f),
+            cellWidthPx = (sample.size.width / 64f).coerceAtLeast(1f),
+        )
+    }
+    val paddingPx = with(density) { TERMINAL_PADDING.toPx() }
+    val hasViewport = viewportSize.width > 0 && viewportSize.height > 0
+    val viewportRows = if (hasViewport) {
+        visibleTerminalRows(
+            availableHeightPx = viewportSize.height - paddingPx * 2,
+            firstLineHeightPx = lineMetrics.firstLinePx,
+            lineAdvancePx = lineMetrics.lineAdvancePx,
+        )
+    } else {
+        24
+    }
+    val viewportCols = if (hasViewport) {
+        visibleTerminalCols(
+            availableWidthPx = viewportSize.width - paddingPx * 2,
+            cellWidthPx = lineMetrics.cellWidthPx,
+        )
+    } else {
+        80
+    }
+    val totalLines = (if (snapshot.altScreen) 0 else snapshot.history.size) +
+        snapshot.screen.size
+    val maxScrollOffset = if (snapshot.altScreen) {
+        0
+    } else {
+        (totalLines - viewportRows).coerceAtLeast(0)
+    }
+    val effectiveOffset = scrollOffset.coerceIn(0, maxScrollOffset)
+    val currentMaxScroll by rememberUpdatedState(maxScrollOffset)
+    val currentOffset by rememberUpdatedState(effectiveOffset)
+    val currentLineAdvance by rememberUpdatedState(lineMetrics.lineAdvancePx)
+    val currentSnapshot by rememberUpdatedState(snapshot)
+    val currentViewportRows by rememberUpdatedState(viewportRows)
+    val currentViewportCols by rememberUpdatedState(viewportCols)
+    val currentEffectiveOffset by rememberUpdatedState(effectiveOffset)
+    val currentPaddingPx by rememberUpdatedState(paddingPx)
+    val currentLineMetrics by rememberUpdatedState(lineMetrics)
+    val allLines = (if (snapshot.altScreen) emptyList() else snapshot.history) + snapshot.screen
+    val visibleStart: Int
+    val visibleEnd: Int
+    if (snapshot.altScreen) {
+        visibleStart = 0
+        visibleEnd = allLines.size
+    } else {
+        val maxOffset = (allLines.size - viewportRows).coerceAtLeast(0)
+        val offset = effectiveOffset.coerceIn(0, maxOffset)
+        visibleEnd = allLines.size - offset
+        visibleStart = (visibleEnd - viewportRows).coerceAtLeast(0)
+    }
+    val visibleCount = (visibleEnd - visibleStart).coerceAtLeast(1)
+    val topInset = ((lineMetrics.firstLinePx - lineMetrics.lineAdvancePx) / 2f)
+        .coerceAtLeast(0f)
+    val contentWidthPx = (viewportSize.width - paddingPx * 2).coerceAtLeast(1f)
+    val contentHeightPx = (viewportSize.height - paddingPx * 2).coerceAtLeast(1f)
+    val handleTouchPx = with(density) { HANDLE_TOUCH_SIZE.toPx() }
 
-    val displayText = remember(uiState.text, uiState.isRunning, uiState.exitCode, uiState.error) {
-        buildString {
-            append(uiState.text)
-            when {
-                uiState.error != null -> append("\n[Erro] ${uiState.error}")
-                !uiState.isRunning -> {
-                    append("\n[Processo terminado")
-                    uiState.exitCode?.let { append(" — código $it") }
-                    append("]")
-                }
-            }
+    fun cellAtSelection(position: Offset, offset: Int): Pair<Int, Int>? =
+        selectionCellAtPosition(
+            position = position,
+            paddingPx = currentPaddingPx,
+            metrics = currentLineMetrics,
+            snapshot = currentSnapshot,
+            viewportRows = currentViewportRows,
+            viewportCols = currentViewportCols,
+            scrollOffset = offset,
+        )
+
+    fun extendSelectionTo(cell: Pair<Int, Int>, current: TerminalSelection): TerminalSelection {
+        val isBeforeAnchor = cell.first < current.anchorLine ||
+            (cell.first == current.anchorLine && cell.second < current.anchorCol)
+        val focusCol = if (isBeforeAnchor) cell.second else cell.second + 1
+        return current.copy(focusLine = cell.first, focusCol = focusCol)
+    }
+
+    fun handlePoint(line: Int, col: Int): Offset? {
+        val row = line - visibleStart
+        if (row !in 0 until visibleCount) return null
+        val x = (col * lineMetrics.cellWidthPx).coerceIn(0f, contentWidthPx)
+        val y = (topInset + (row + 0.5f) * lineMetrics.lineAdvancePx)
+            .coerceIn(0f, contentHeightPx)
+        return Offset(x, y)
+    }
+
+    fun boundaryCellAt(point: Offset): Pair<Int, Int> {
+        val row = floor((point.y - topInset) / lineMetrics.lineAdvancePx).toInt()
+            .coerceIn(0, visibleCount - 1)
+        val col = (point.x / lineMetrics.cellWidthPx).roundToInt()
+            .coerceIn(0, viewportCols)
+        return (visibleStart + row) to col
+    }
+
+    val annotated = remember(snapshot, viewportRows, effectiveOffset, selection) {
+        buildTerminalText(snapshot, viewportRows, effectiveOffset, selection)
+    }
+
+    LaunchedEffect(hasViewport, viewportRows, viewportCols) {
+        if (hasViewport) {
+            selection = null
+            currentOnResize(viewportRows, viewportCols)
         }
     }
 
-    LaunchedEffect(displayText) {
-        scrollState.scrollTo(scrollState.maxValue)
+    fun cellAt(position: Offset): Pair<Int, Int>? = cellAtPosition(
+        position = position,
+        paddingPx = currentPaddingPx,
+        metrics = currentLineMetrics,
+        snapshot = currentSnapshot,
+        viewportRows = currentViewportRows,
+        viewportCols = currentViewportCols,
+        scrollOffset = currentEffectiveOffset,
+    )
+
+    fun copySelection() {
+        val current = selection ?: return
+        val text = selectedTerminalText(snapshot, current)
+        if (text.isNotEmpty()) {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("terminal", text))
+            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+        }
+        selection = null
+    }
+
+    fun pasteClipboard() {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        val clip = clipboard?.primaryClip
+        if (clip == null || clip.itemCount == 0) {
+            Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+        if (text.isEmpty()) return
+        selection = null
+        scrollOffset = 0
+        val encoded = TerminalKeys.encodeText(text, ctrlArmed)
+        if (ctrlArmed) ctrlArmed = false
+        currentOnSend(encoded)
+    }
+
+    fun focusInput(showKeyboard: Boolean) {
+        val view = inputView ?: return
+        view.requestFocus()
+        if (showKeyboard) {
+            val imm = context.getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(view, 0)
+        }
+    }
+
+    LaunchedEffect(snapshot.altScreen) {
+        scrollOffset = 0
+        selection = null
     }
 
     Scaffold(
         modifier = modifier,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(text = "${DistroCatalog.alpine.displayName} ${DistroCatalog.alpine.version}") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text(text = "Voltar") }
-                },
-            )
-        },
+        containerColor = TerminalBackground,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .imePadding(),
         ) {
             Box(
@@ -106,110 +293,458 @@ fun TerminalScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .background(TerminalBackground)
-                    .onSizeChanged { size ->
-                        val cols = with(density) { (size.width / 7.2.dp.toPx()).toInt() }
-                            .coerceAtLeast(20)
-                        val rows = with(density) { (size.height / 17.sp.toPx()).toInt() }
-                            .coerceAtLeast(5)
-                        onResize(rows, cols)
+                    .pointerInput(inputView) {
+                        detectTapGestures(
+                            onTap = {
+                                if (selection != null) {
+                                    selection = null
+                                } else {
+                                    focusInput(showKeyboard = true)
+                                }
+                            },
+                        )
                     }
-                    .padding(8.dp),
+                    .pointerInput(Unit) {
+                        var active = false
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { position ->
+                                val cell = cellAt(position)
+                                if (cell != null) {
+                                    selection = wordSelectionAt(
+                                        currentSnapshot,
+                                        cell.first,
+                                        cell.second,
+                                    )
+                                    active = selection != null
+                                } else {
+                                    active = false
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                if (active) {
+                                    change.consume()
+                                    val current = selection ?: return@detectDragGesturesAfterLongPress
+                                    val padding = currentPaddingPx
+                                    val advance = currentLineAdvance.coerceAtLeast(1f)
+                                    val y = change.position.y
+                                    var offset = currentEffectiveOffset
+                                    if (y < padding + advance * 1.2f) {
+                                        offset = (offset + 1).coerceIn(0, currentMaxScroll)
+                                        scrollOffset = offset
+                                    } else if (y > viewportSize.height - padding - advance * 1.2f) {
+                                        offset = (offset - 1).coerceIn(0, currentMaxScroll)
+                                        scrollOffset = offset
+                                    }
+                                    val cell = cellAtSelection(change.position, offset) ?: return@detectDragGesturesAfterLongPress
+                                    selection = extendSelectionTo(cell, current)
+                                }
+                            },
+                            onDragEnd = { active = false },
+                            onDragCancel = { active = false },
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        var accumulated = 0f
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            if (zoom != 1f) {
+                                selection = null
+                                fontScale = (fontScale * zoom)
+                                    .coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+                            } else if (pan.y != 0f) {
+                                accumulated += pan.y
+                                val advance = currentLineAdvance.coerceAtLeast(1f)
+                                val lines = (accumulated / advance).toInt()
+                                if (lines != 0) {
+                                    accumulated -= lines * advance
+                                    scrollOffset = (currentOffset + lines)
+                                        .coerceIn(0, currentMaxScroll)
+                                }
+                            }
+                        }
+                    }
+                    .onSizeChanged { size -> viewportSize = size }
+                    .padding(TERMINAL_PADDING)
+                    .clipToBounds(),
             ) {
                 Text(
-                    text = displayText,
+                    text = annotated,
+                    style = textStyle,
                     color = TerminalForeground,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState),
+                    softWrap = false,
+                    modifier = Modifier.fillMaxSize(),
                 )
-            }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onCtrlC,
-                    enabled = uiState.isRunning,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) { Text(text = "Ctrl+C") }
-                OutlinedButton(
-                    onClick = onTab,
-                    enabled = uiState.isRunning,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) { Text(text = "Tab") }
-                OutlinedButton(
-                    onClick = onEscape,
-                    enabled = uiState.isRunning,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                ) { Text(text = "Esc") }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    enabled = uiState.isRunning,
-                    placeholder = { Text(text = "Comando…") },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 14.sp,
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Send,
-                        autoCorrectEnabled = false,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onSend = {
-                            if (uiState.isRunning) {
-                                onSend(input + "\r")
-                                input = ""
-                            }
-                        },
-                    ),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        onSend(input + "\r")
-                        input = ""
+                AndroidView(
+                    factory = { ctx ->
+                        TerminalInputView(ctx).also { view -> inputView = view }
                     },
+                    update = { view ->
+                        view.isEnabled = uiState.isRunning
+                        view.appCursorKeys = snapshot.appCursorKeys
+                        view.onInput = { raw ->
+                            scrollOffset = 0
+                            selection = null
+                            val encoded = TerminalKeys.encodeText(raw, ctrlArmed)
+                            if (ctrlArmed) ctrlArmed = false
+                            currentOnSend(encoded)
+                        }
+                    },
+                    modifier = Modifier
+                        .size(1.dp)
+                        .align(Alignment.TopStart),
+                )
+
+                if (selection != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .background(TerminalBackground.copy(alpha = 0.92f))
+                            .padding(2.dp),
+                    ) {
+                        SpecialKeyButton("Copy", true) { copySelection() }
+                        SpecialKeyButton("Paste", uiState.isRunning) { pasteClipboard() }
+                        SpecialKeyButton("Cancel", true) { selection = null }
+                    }
+                }
+
+                val normalizedSelection = selection?.normalized()
+                if (normalizedSelection != null && selection != null) {
+                    val startPoint = handlePoint(
+                        normalizedSelection.anchorLine,
+                        normalizedSelection.anchorCol,
+                    )
+                    val endPoint = handlePoint(
+                        normalizedSelection.focusLine,
+                        normalizedSelection.focusCol,
+                    )
+                    if (startPoint != null) {
+                        SelectionHandle(
+                            position = startPoint,
+                            touchPx = handleTouchPx,
+                            onStart = {
+                                dragBasePoint = startPoint
+                                dragFixedLine = normalizedSelection.focusLine
+                                dragFixedCol = normalizedSelection.focusCol
+                            },
+                            onDrag = { delta ->
+                                val (line, col) = boundaryCellAt(dragBasePoint + delta)
+                                selection = TerminalSelection(
+                                    anchorLine = line,
+                                    anchorCol = col,
+                                    focusLine = dragFixedLine,
+                                    focusCol = dragFixedCol,
+                                )
+                            },
+                        )
+                    }
+                    if (endPoint != null) {
+                        SelectionHandle(
+                            position = endPoint,
+                            touchPx = handleTouchPx,
+                            onStart = {
+                                dragBasePoint = endPoint
+                                dragFixedLine = normalizedSelection.anchorLine
+                                dragFixedCol = normalizedSelection.anchorCol
+                            },
+                            onDrag = { delta ->
+                                val (line, col) = boundaryCellAt(dragBasePoint + delta)
+                                selection = TerminalSelection(
+                                    anchorLine = dragFixedLine,
+                                    anchorCol = dragFixedCol,
+                                    focusLine = line,
+                                    focusCol = col,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                SpecialKeyButton("Esc", uiState.isRunning) {
+                    onEscape()
+                    focusInput(showKeyboard = false)
+                }
+                OutlinedButton(
+                    onClick = { ctrlArmed = !ctrlArmed },
                     enabled = uiState.isRunning,
-                ) { Text(text = "Enviar") }
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    colors = if (ctrlArmed) {
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        )
+                    } else {
+                        ButtonDefaults.outlinedButtonColors()
+                    },
+                ) { Text(text = "Ctrl") }
+                SpecialKeyButton("Tab", uiState.isRunning) {
+                    onTab()
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("←", uiState.isRunning) {
+                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.LEFT, snapshot.appCursorKeys))
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("↑", uiState.isRunning) {
+                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.UP, snapshot.appCursorKeys))
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("↓", uiState.isRunning) {
+                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.DOWN, snapshot.appCursorKeys))
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("→", uiState.isRunning) {
+                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.RIGHT, snapshot.appCursorKeys))
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("Ctrl+C", uiState.isRunning) {
+                    onCtrlC()
+                    focusInput(showKeyboard = false)
+                }
+                SpecialKeyButton("Keyboard", uiState.isRunning) {
+                    focusInput(showKeyboard = true)
+                }
             }
         }
     }
 }
 
+@Composable
+private fun SpecialKeyButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+    ) { Text(text = label) }
+}
+
+@Composable
+private fun SelectionHandle(
+    position: Offset,
+    touchPx: Float,
+    onStart: () -> Unit,
+    onDrag: (Offset) -> Unit,
+) {
+    val currentOnStart by rememberUpdatedState(onStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .offset {
+                IntOffset(
+                    (position.x - touchPx / 2f).roundToInt(),
+                    (position.y - touchPx / 2f).roundToInt(),
+                )
+            }
+            .size(HANDLE_TOUCH_SIZE)
+            .pointerInput(Unit) {
+                var total = Offset.Zero
+                detectDragGestures(
+                    onDragStart = {
+                        total = Offset.Zero
+                        currentOnStart()
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        total += dragAmount
+                        currentOnDrag(total)
+                    },
+                )
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(HANDLE_DOT_SIZE)
+                .clip(CircleShape)
+                .background(SelectionHandleColor),
+        )
+    }
+}
+
+/**
+ * Constrói apenas as linhas visíveis (janela de [viewportRows] linhas,
+ * deslocada [scrollOffset] linhas para cima no histórico). Renderizar só a
+ * janela evita que o layout do `Text` mude de altura e faça o ecrã saltar
+ * quando o teclado abre ou há output novo.
+ */
+private fun buildTerminalText(
+    snapshot: TerminalSnapshot,
+    viewportRows: Int,
+    scrollOffset: Int,
+    selection: TerminalSelection? = null,
+): AnnotatedString = buildAnnotatedString {
+    val allLines = (if (snapshot.altScreen) emptyList() else snapshot.history) + snapshot.screen
+    val screenOffset = allLines.size - snapshot.screen.size
+    val start: Int
+    val end: Int
+    if (snapshot.altScreen) {
+        start = 0
+        end = allLines.size
+    } else {
+        val maxOffset = (allLines.size - viewportRows).coerceAtLeast(0)
+        val offset = scrollOffset.coerceIn(0, maxOffset)
+        end = allLines.size - offset
+        start = (end - viewportRows).coerceAtLeast(0)
+    }
+    val cellLimit = snapshot.screen.firstOrNull()?.size ?: 0
+    for (lineIndex in start until end) {
+        if (lineIndex > start) append('\n')
+        val cells = allLines[lineIndex]
+        val isCursorLine = lineIndex == screenOffset + snapshot.cursorRow
+        val columns = if (cellLimit > 0) minOf(cells.size, cellLimit) else cells.size
+        for (col in 0 until columns) {
+            val cell = cells[col]
+            val isCursor = snapshot.cursorVisible && isCursorLine && col == snapshot.cursorCol
+            val isSelected = !isCursor && selection?.contains(lineIndex, col) == true
+            if (!isCursor && !isSelected && cell.fg == null && cell.bg == null && cell.flags == 0) {
+                append(cell.ch)
+            } else {
+                var fg = cell.fg ?: TerminalCell.DEFAULT_FG
+                var bg = cell.bg ?: TerminalCell.DEFAULT_BG
+                if (cell.reverse) {
+                    val tmp = fg
+                    fg = bg
+                    bg = tmp
+                }
+                if (isCursor) {
+                    val tmp = fg
+                    fg = bg
+                    bg = tmp
+                } else if (isSelected) {
+                    bg = SelectionBackground
+                    if (fg == bg || fg == TerminalCell.DEFAULT_BG) {
+                        fg = TerminalCell.DEFAULT_FG
+                    }
+                }
+                val styleStart = length
+                append(cell.ch)
+                addStyle(
+                    SpanStyle(
+                        color = Color(fg),
+                        background = Color(bg),
+                        fontWeight = if (cell.bold) FontWeight.Bold else null,
+                        fontStyle = if (cell.italic) FontStyle.Italic else null,
+                        textDecoration = if (cell.underline) TextDecoration.Underline else null,
+                    ),
+                    styleStart,
+                    length,
+                )
+            }
+        }
+    }
+}
+
+/** Converte uma posição no ecrã do terminal em (linha absoluta, coluna). */
+private fun cellAtPosition(
+    position: Offset,
+    paddingPx: Float,
+    metrics: TerminalLineMetrics,
+    snapshot: TerminalSnapshot,
+    viewportRows: Int,
+    viewportCols: Int,
+    scrollOffset: Int,
+): Pair<Int, Int>? {
+    val x = position.x - paddingPx
+    val y = position.y - paddingPx
+    if (x < 0f || y < 0f) return null
+    val allLines = (if (snapshot.altScreen) emptyList() else snapshot.history) + snapshot.screen
+    if (allLines.isEmpty()) return null
+    val start: Int
+    val end: Int
+    if (snapshot.altScreen) {
+        start = 0
+        end = allLines.size
+    } else {
+        val maxOffset = (allLines.size - viewportRows).coerceAtLeast(0)
+        val offset = scrollOffset.coerceIn(0, maxOffset)
+        end = allLines.size - offset
+        start = (end - viewportRows).coerceAtLeast(0)
+    }
+    val visibleCount = (end - start).coerceAtLeast(1)
+    val topInset = ((metrics.firstLinePx - metrics.lineAdvancePx) / 2f).coerceAtLeast(0f)
+    val row = floor((y - topInset) / metrics.lineAdvancePx).toInt()
+        .coerceIn(0, visibleCount - 1)
+    val col = floor(x / metrics.cellWidthPx).toInt().coerceIn(0, (viewportCols - 1).coerceAtLeast(0))
+    val line = (start + row).coerceIn(0, allLines.lastIndex)
+    val lineSize = allLines[line].size
+    val clampedCol = if (lineSize > 0) col.coerceIn(0, lineSize - 1) else 0
+    return line to clampedCol
+}
+
+/** Célula sob [position] para estender a seleção; coluna sem limite de linha. */
+private fun selectionCellAtPosition(
+    position: Offset,
+    paddingPx: Float,
+    metrics: TerminalLineMetrics,
+    snapshot: TerminalSnapshot,
+    viewportRows: Int,
+    viewportCols: Int,
+    scrollOffset: Int,
+): Pair<Int, Int>? {
+    val x = position.x - paddingPx
+    val y = position.y - paddingPx
+    if (x < 0f || y < 0f) return null
+    val allLines = (if (snapshot.altScreen) emptyList() else snapshot.history) + snapshot.screen
+    if (allLines.isEmpty()) return null
+    val start: Int
+    val end: Int
+    if (snapshot.altScreen) {
+        start = 0
+        end = allLines.size
+    } else {
+        val maxOffset = (allLines.size - viewportRows).coerceAtLeast(0)
+        val offset = scrollOffset.coerceIn(0, maxOffset)
+        end = allLines.size - offset
+        start = (end - viewportRows).coerceAtLeast(0)
+    }
+    val visibleCount = (end - start).coerceAtLeast(1)
+    val topInset = ((metrics.firstLinePx - metrics.lineAdvancePx) / 2f).coerceAtLeast(0f)
+    val row = floor((y - topInset) / metrics.lineAdvancePx).toInt()
+        .coerceIn(0, visibleCount - 1)
+    val col = floor(x / metrics.cellWidthPx).toInt().coerceIn(0, viewportCols)
+    val line = (start + row).coerceIn(0, allLines.lastIndex)
+    return line to col
+}
+
+private val TERMINAL_PADDING = 8.dp
+private val HANDLE_TOUCH_SIZE = 30.dp
+private val HANDLE_DOT_SIZE = 14.dp
+private const val FONT_SIZE_SP = 12f
+private const val LINE_HEIGHT_SP = 17f
+private const val MIN_FONT_SCALE = 0.6f
+private const val MAX_FONT_SCALE = 2.5f
+
 @Preview(showBackground = true, backgroundColor = 0xFF0D1117)
 @Composable
 private fun TerminalScreenPreview() {
+    val previewSnapshot = remember {
+        TerminalEmulator(initialRows = 16, initialCols = 60).feed(
+            "Welcome to Alpine Linux 3.25.1\r\n" +
+                "alpine:~# uname -a\r\n" +
+                "Linux alpine 5.4.274-qgki-g2a1719c964bd #1 SMP PREEMPT aarch64 Linux\r\n" +
+                "alpine:~# ",
+        )
+    }
     WslAndroidTheme {
         TerminalScreen(
-            uiState = TerminalUiState(
-                text = "Welcome to Alpine Linux 3.25.1\n" +
-                    "alpine:~# uname -a\n" +
-                    "Linux alpine 5.4.274-qgki-g2a1719c964bd #1 SMP PREEMPT aarch64 Linux\n" +
-                    "alpine:~# ",
-            ),
+            uiState = TerminalUiState(snapshot = previewSnapshot),
             onSend = {},
             onCtrlC = {},
             onTab = {},
             onEscape = {},
             onResize = { _, _ -> },
-            onBack = {},
         )
     }
 }

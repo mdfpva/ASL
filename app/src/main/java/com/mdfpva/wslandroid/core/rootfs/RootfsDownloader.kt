@@ -35,7 +35,7 @@ class RootfsDownloader {
             connection.connect()
             val code = connection.responseCode
             if (code !in 200..299) {
-                throw IOException("O servidor respondeu HTTP $code ao transferir o rootfs.")
+                throw IOException("Server responded with HTTP $code while downloading the rootfs.")
             }
             val total = connection.contentLengthLong
             destination.parentFile?.mkdirs()

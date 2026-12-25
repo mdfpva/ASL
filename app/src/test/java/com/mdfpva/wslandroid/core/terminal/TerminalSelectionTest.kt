@@ -1,0 +1,47 @@
+package com.mdfpva.wslandroid.core.terminal
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TerminalSelectionTest {
+
+    private fun snapshotWith(lines: List<String>): TerminalSnapshot {
+        val emulator = TerminalEmulator(initialRows = lines.size, initialCols = 60)
+        emulator.feed(lines.joinToString("\r\n"))
+        return emulator.snapshot()
+    }
+
+    @Test
+    fun `seleciona palavra sob o cursor`() {
+        val snapshot = snapshotWith(listOf("root@host:~# echo teste"))
+        val selection = wordSelectionAt(snapshot, 0, 18)!!
+        assertEquals("teste", selectedTerminalText(snapshot, selection))
+    }
+
+    @Test
+    fun `selecao em varias linhas ignora espacos finais`() {
+        val snapshot = snapshotWith(listOf("abc", "def", "ghi"))
+        val selection = TerminalSelection(0, 1, 2, 2)
+        assertEquals("bc\ndef\ngh", selectedTerminalText(snapshot, selection))
+    }
+
+    @Test
+    fun `selecao invertida e normalizada`() {
+        val snapshot = snapshotWith(listOf("abcdef"))
+        val selection = TerminalSelection(0, 4, 0, 1)
+        // focusCol é exclusivo: [1, 4) -> "bcd"
+        assertEquals("bcd", selectedTerminalText(snapshot, selection))
+        assertTrue(selection.contains(0, 1))
+        assertTrue(selection.contains(0, 3))
+        assertFalse(selection.contains(0, 4))
+    }
+
+    @Test
+    fun `seleciona espaco isolado`() {
+        val snapshot = snapshotWith(listOf("ab cd"))
+        val selection = wordSelectionAt(snapshot, 0, 2)!!
+        assertEquals("", selectedTerminalText(snapshot, selection))
+    }
+}

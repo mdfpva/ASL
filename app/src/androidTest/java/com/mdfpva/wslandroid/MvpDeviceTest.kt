@@ -4,8 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mdfpva.wslandroid.core.proot.ProotCommandBuilder
 import com.mdfpva.wslandroid.core.proot.ProotExecutor
+import com.mdfpva.wslandroid.core.terminal.TerminalEmulator
 import com.mdfpva.wslandroid.core.terminal.TerminalSession
-import com.mdfpva.wslandroid.core.terminal.TerminalTextBuffer
 import com.mdfpva.wslandroid.data.repository.FileDistroRepository
 import com.mdfpva.wslandroid.domain.model.DistroCatalog
 import com.mdfpva.wslandroid.domain.model.InstallState
@@ -74,7 +74,7 @@ class MvpDeviceTest {
             environment = builder.buildEnvironment().map { (k, v) -> "$k=$v" }.toTypedArray(),
             workingDir = container.filesDir.absolutePath,
         )
-        val buffer = TerminalTextBuffer()
+        val buffer = TerminalEmulator()
         val latch = CountDownLatch(1)
         val captured = StringBuilder()
 
@@ -83,7 +83,7 @@ class MvpDeviceTest {
             session.events.collect { event ->
                 when (event) {
                     is TerminalSession.Event.Output -> {
-                        val snapshot = buffer.append(event.text)
+                        val snapshot = buffer.feed(event.text).plainText()
                         synchronized(captured) {
                             captured.setLength(0)
                             captured.append(snapshot)

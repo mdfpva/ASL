@@ -1,45 +1,83 @@
-# WSL for Android (MVP)
+# WSL for Android
 
-App Android em Kotlin + Jetpack Compose que corre uma distribuição Linux
-(Alpine 3.25.1, arm64-v8a) sem root, usando **PRoot** e um **terminal PTY**
-próprio via shim JNI em C.
+App Android em Kotlin + Jetpack Compose que corre distribuições Linux
+(arm64-v8a) sem root, usando **PRoot** e um **terminal PTY** próprio via
+shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades do MVP (v0.1)
+## Funcionalidades (v0.3)
 
-- Download do Alpine minirootfs (~4 MB) com progresso, verificação SHA256 e
-  extração `.tar.gz` em Kotlin puro (`commons-compress` + `Os.symlink/chmod`).
-- Instalação em `filesDir/distros/alpine` com marcador de versão em
-  `filesDir/meta/alpine.version` (sem Room no MVP).
+- **Distro Store** com três distribuições (arm64-v8a):
+  - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
+  - **Ubuntu Base 26.04.1** (~35 MB, `.tar.gz`, `apt` + `bash`)
+  - **Debian 13 (trixie)** (~35 MB, `.tar.xz`, rootfs do `proot-distro`)
+- Download com progresso, verificação SHA256 e extração `.tar.gz`/`.tar.xz`
+  em Kotlin puro (`commons-compress` + `xz` + `Os.symlink/chmod`), com
+  proteção contra path traversal/symlinks intermédios e remoção automática de
+  diretório de topo único (usado pelo rootfs Debian do proot-distro).
+  Hard links do tar são recriados com `Os.link` e, quando o Android os recusa
+  (`EACCES` em dados de apps, ex.: Ubuntu), copiados preservando o modo.
+- Compatibilidade glibc (Ubuntu/Debian): pequena libraria `liblinkfix.so`
+  (`app/src/main/cpp/linkfix.c`, `LD_PRELOAD` via `/etc/ld.so.preload` dentro
+  do rootfs) substitui `link()`/`linkat()` por cópia quando o kernel recusa
+  hard links; sem isto o `dpkg`/`apt` falha ao criar
+  `/var/lib/dpkg/status-old`. É aplicada na instalação e também ao abrir o
+  terminal (`ensurePrepared`), corrigindo rootfs já instalados.
+- Instalação por distro em `filesDir/distros/<id>` com marcador de versão em
+  `filesDir/meta/<id>.version`; gestão de estado por distro (instalar, abrir
+  terminal, apagar com confirmação).
 - Wrapper PRoot (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`,
-  bind mounts `/dev`, `/proc`, `/sys`, `-w /root`, `-0`, shell `/bin/sh`.
+  bind mounts `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; shell interativo
+  `/bin/bash -l` em Ubuntu/Debian e `/bin/sh -l` (BusyBox ash) em Alpine.
 - PRoot embutido no APK (`jniLibs/arm64-v8a`, `useLegacyPackaging = true`)
   com loader passado por `PROOT_LOADER` e `PATH`/ambiente limpos.
 - Terminal interativo: shim PTY JNI (`app/src/main/cpp/pty_shim.c`),
-  `TerminalSession` em `Dispatchers.IO`, buffer de texto sem cores ANSI
-  (CR, backspace, tabs, CSI básicos, scrollback de 2000 linhas).
-- UI Compose: ecrã inicial com estados `NotInstalled`, `Downloading`,
-  `Verifying`, `Extracting`, `Ready`, `Error`; ecrã de terminal com campo
-  de comando e teclas Ctrl+C / Tab / Esc.
+  `TerminalSession` em `Dispatchers.IO` e emulador `TerminalEmulator`
+  (grelha com cursor, scrollback de 2000 linhas, ecrã alternativo
+  `?1049h/l`, regiões de scroll, edição de linha/ecrã, SGR com cores
+  16/256/truecolor, bold/sublinhado/itálico/inverso).
+- Entrada direta no PTY (teclado Android e físico): `TerminalInputView`
+  capta `InputConnection` próprio sem caixa de texto visível, envia cada
+  tecla/composição como delta (sem autocorreção), trata backspace/Enter/
+  setas/Delete/Home/End e tem barra de teclas especiais (Esc, Ctrl, Tab,
+  setas, Ctrl+C, Keyboard). Suporta Vim/nano em modo interativo.
+- Terminal adaptativo: linhas/colunas medidas com `TextMeasurer`
+  (`TerminalMetrics`), reflow com soft-wrap ao rodar/redimensionar, zoom por
+  pinça (0,6×–2,5×), scroll manual do histórico e renderização apenas das
+  linhas visíveis.
+- Seleção/cópia/colagem no terminal: toque longo seleciona a palavra,
+  puxadores arrastáveis ajustam início/fim (com auto-scroll nas margens),
+  barra contextual **Copy / Paste / Cancel**, e colagem via área de
+  transferência do Android.
+- Histórico persistente: `HISTFILE=/root/.bash_history` (bash com
+  `PROMPT_COMMAND=history -a`; BusyBox ash grava ao sair, com encerramento
+  gracioso da sessão).
+- UI Compose em inglês: Distro Store com estados `NotInstalled`,
+  `Downloading`, `Verifying`, `Extracting`, `Ready`, `Error`; ecrã de
+  terminal com renderização colorida, cursor e zoom por pinça.
 
 ## Estrutura
 
 ```
 app/src/main/java/com/mdfpva/wslandroid/
   core/proot/        ProotCommandBuilder, ProotExecutor
-  core/rootfs/       RootfsDownloader, RootfsExtractor, RootfsPaths, Sha256
-  core/terminal/     PtyNative (JNI), TerminalSession, TerminalTextBuffer,
-                     Utf8StreamDecoder
+  core/rootfs/       RootfsDownloader, RootfsExtractor, RootfsCompression,
+                     RootfsPaths, Sha256
+  core/terminal/     PtyNative (JNI), TerminalSession, TerminalEmulator,
+                     TerminalKeys, TerminalSelection, Utf8StreamDecoder
   data/repository/   FileDistroRepository
-  domain/model/      Distro, DistroCatalog (Alpine 3.25.1), InstallState
+  domain/model/      Distro, DistroCatalog (Alpine, Ubuntu, Debian),
+                     InstallState
   domain/repository/ DistroRepository
-  presentation/      WslAndroidApp (NavHost), home/, terminal/, theme/
+  presentation/      WslAndroidApp (NavHost), distrostore/, terminal/,
+                     TerminalInputView, TerminalMetrics, theme/
   AppContainer.kt    Injeção de dependências manual + WslApplication
-app/src/main/cpp/    pty_shim.c
+app/src/main/cpp/    pty_shim.c, linkfix.c (compat hard links glibc)
+app/src/main/assets/ liblinkfix.aarch64.so (gerada por build-linkfix.sh)
 app/src/main/jniLibs/arm64-v8a/  libproot*.so, libtalloc.so,
                                  libandroid-shmem.so, libpty_shim.so
-scripts/             build-pty-shim.sh
+scripts/             build-pty-shim.sh, build-linkfix.sh
 third_party/proot/   Origem, patch, licença (GPL-2.0) e binários PRoot
 ```
 
@@ -53,7 +91,11 @@ clang do Termux para recompilar o shim PTY, `$JAVA_HOME` a apontar para o JDK.
 # Shim PTY (só necessário se alterares o pty_shim.c)
 bash scripts/build-pty-shim.sh
 
-# Testes unitários + APK debug (no Termux usar em background: ~3-8 min)
+# Compat hard links glibc (só necessário se alterares o linkfix.c; requer
+# headers glibc do guest — ver cabeçalho de scripts/build-linkfix.sh)
+bash scripts/build-linkfix.sh
+
+# Testes unitários + APK debug (no Termux usar em background: ~4-19 min)
 export ANDROID_HOME="$HOME/android-sdk"
 gradle :app:testDebugUnitTest :app:assembleDebug --console=plain
 
@@ -67,14 +109,18 @@ termux-open /sdcard/Download/wslandroid-debug.apk
 
 ## Testes
 
-- Unitários (JVM): `gradle :app:testDebugUnitTest` — 26 testes
-  (`RootfsPaths`, `TerminalTextBuffer`, `Utf8StreamDecoder`,
-  `ProotCommandBuilder`, `FileDistroRepository`).
+- Unitários (JVM): `gradle :app:testDebugUnitTest` — 70 testes
+  (`RootfsPaths`, `RootfsCompression`, `RootfsExtractor`,
+  `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`,
+  `TerminalMetrics`, `Utf8StreamDecoder`, `ProotCommandBuilder`,
+  `FileDistroRepository`, `DistroCatalog`).
 - Instrumentados (dispositivo, requer adb): `app/src/androidTest/.../MvpDeviceTest.kt`
   — instalação real do Alpine, comando PRoot não interativo e terminal PTY.
 
-## Licenças e créditos
+## Créditos e licenças
 
 - Binários PRoot/Termux (`third_party/proot/`) — GPL-2.0, ver
   `third_party/proot/COPYING` e `third_party/proot/README.md`.
-- Alpine Linux minirootfs — disponibilizado pela Alpine Linux Development Team.
+- Alpine Linux minirootfs — Alpine Linux Development Team.
+- Ubuntu Base rootfs — Canonical Ltd. (cdimage.ubuntu.com).
+- Rootfs Debian — projeto `termux/proot-distro` (GPL-2.0).

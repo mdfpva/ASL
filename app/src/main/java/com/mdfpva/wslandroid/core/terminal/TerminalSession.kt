@@ -15,8 +15,8 @@ import java.io.IOException
  * Sessão de terminal interativa: processo (PRoot) + PTY + loop de leitura.
  *
  * Emite [Event.Output] com texto já descodificado de UTF-8; o consumidor é
- * responsável por passar o texto pelo [TerminalTextBuffer] (para lidar com
- * CR/backspace/ANSI e limitar o scrollback).
+ * responsável por passar o texto pelo [TerminalEmulator] (para lidar com
+ * CR/backspace/ANSI, cursor e limitar o scrollback).
  */
 class TerminalSession(
     private val argv: Array<String>,
@@ -47,11 +47,11 @@ class TerminalSession(
         val ids = try {
             PtyNative.createSubprocess(argv, environment, workingDir, initialRows, initialCols)
         } catch (e: Throwable) {
-            eventsChannel.trySend(Event.Error("Não foi possível carregar o shim PTY: ${e.message}"))
-            return Result.failure(IOException("Falha ao carregar o shim PTY", e))
+            eventsChannel.trySend(Event.Error("Could not load the PTY shim: ${e.message}"))
+            return Result.failure(IOException("Failed to load the PTY shim", e))
         }
         if (ids.size < 2 || ids[0] <= 0 || ids[1] < 0) {
-            val message = "Não foi possível criar o pseudoterminal (PRoot não arrancou)."
+            val message = "Could not create the pseudo-terminal (PRoot did not start)."
             eventsChannel.trySend(Event.Error(message))
             return Result.failure(IOException(message))
         }
@@ -111,23 +111,43 @@ class TerminalSession(
         }
     }
 
-    /** Termina a sessão (fecha o PTY e envia SIGTERM ao PRoot). */
+    /**
+     * Termina a sessão de forma limpa: interrompe o processo em primeiro plano
+     * (Ctrl+C) e pede `exit` à shell para que o histórico (ex.: ~/.ash_history
+     * no BusyBox ash do Alpine) seja gravado; passado um pequeno intervalo
+     * fecha o PTY e envia SIGTERM ao PRoot.
+     */
     fun close() {
         val fdToClose: Int
+        val currentPid = pid
         synchronized(writeLock) {
             fdToClose = masterFd
             masterFd = -1
         }
         if (fdToClose >= 0) {
-            PtyNative.closeFd(fdToClose)
-        }
-        val currentPid = pid
-        if (currentPid > 0) {
+            val exitBytes = "\u0003exit\r".toByteArray(Charsets.UTF_8)
+            PtyNative.writeBytes(fdToClose, exitBytes, 0, exitBytes.size)
+            Thread({
+                try {
+                    Thread.sleep(GRACEFUL_EXIT_MS)
+                } catch (_: InterruptedException) {
+                    // continua o encerramento
+                }
+                PtyNative.closeFd(fdToClose)
+                if (currentPid > 0) {
+                    PtyNative.killPid(currentPid, SIGNAL_SIGTERM)
+                }
+            }, "terminal-close").apply {
+                isDaemon = true
+                start()
+            }
+        } else if (currentPid > 0) {
             PtyNative.killPid(currentPid, SIGNAL_SIGTERM)
         }
     }
 
     private companion object {
         const val SIGNAL_SIGTERM = 15
+        const val GRACEFUL_EXIT_MS = 300L
     }
 }

@@ -1,6 +1,10 @@
 package com.mdfpva.wslandroid.data.repository
 
+import com.mdfpva.wslandroid.domain.model.Distro
 import com.mdfpva.wslandroid.domain.model.DistroCatalog
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,43 +15,93 @@ class FileDistroRepositoryTest {
 
     private val baseDir: File = Files.createTempDirectory("wslandroid-repo").toFile()
     private val repo = FileDistroRepository(baseDir)
-    private val alpine = DistroCatalog.alpine
-    private val rootfs = repo.rootfsDir(alpine)
 
-    private fun createInstalledTree(version: String = alpine.version) {
+    private fun createInstalledTree(
+        distro: Distro = DistroCatalog.alpine,
+        version: String = distro.version,
+    ): File {
+        val rootfs = repo.rootfsDir(distro)
         File(rootfs, "bin").mkdirs()
         File(rootfs, "bin/busybox").writeText("busybox")
         // Symlink absoluto como no tar do Alpine: não resolve no host.
         Files.createSymbolicLink(File(rootfs, "bin/sh").toPath(), File("/bin/busybox").toPath())
         File(rootfs, "etc").mkdirs()
-        File(rootfs, "etc/alpine-release").writeText("$version\n")
+        File(rootfs, "etc/os-release").writeText("ID=${distro.id}\n")
         File(baseDir, "meta").mkdirs()
-        File(baseDir, "meta/${alpine.id}.version").writeText(version)
+        File(baseDir, "meta/${distro.id}.version").writeText(version)
+        return rootfs
     }
 
     @Test
     fun `nao instalado quando nao existe marcador`() {
-        assertFalse(repo.isInstalled(alpine))
+        assertFalse(repo.isInstalled(DistroCatalog.alpine))
+        assertFalse(repo.isInstalled(DistroCatalog.ubuntu))
     }
 
     @Test
-    fun `instalado com marcador e busybox mesmo com symlink sh pendente`() {
-        createInstalledTree()
+    fun `instalado com marcador e shell mesmo com symlink pendente`() {
+        val rootfs = createInstalledTree()
         // Confirma que o symlink /bin/sh não resolve no host (regressão do bug).
         assertFalse(File(rootfs, "bin/sh").exists())
-        assertTrue(repo.isInstalled(alpine))
+        assertTrue(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
     fun `nao instalado se versao no marcador for diferente`() {
         createInstalledTree(version = "3.24.0")
-        assertFalse(repo.isInstalled(alpine))
+        assertFalse(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
-    fun `nao instalado sem busybox`() {
-        createInstalledTree()
-        File(rootfs, "bin/busybox").delete()
-        assertFalse(repo.isInstalled(alpine))
+    fun `nao instalado sem bin-sh`() {
+        val rootfs = createInstalledTree()
+        File(rootfs, "bin/sh").delete()
+        assertFalse(repo.isInstalled(DistroCatalog.alpine))
+    }
+
+    @Test
+    fun `nao instalado sem etc-os-release`() {
+        val rootfs = createInstalledTree()
+        File(rootfs, "etc/os-release").delete()
+        assertFalse(repo.isInstalled(DistroCatalog.alpine))
+    }
+
+    @Test
+    fun `installedIds lista distros com marcador`() {
+        assertTrue(repo.installedIds().isEmpty())
+
+        createInstalledTree(DistroCatalog.alpine)
+        createInstalledTree(DistroCatalog.ubuntu)
+
+        assertEquals(setOf("alpine", "ubuntu"), repo.installedIds())
+        assertTrue(repo.isInstalled(DistroCatalog.alpine))
+        assertTrue(repo.isInstalled(DistroCatalog.ubuntu))
+        assertFalse(repo.isInstalled(DistroCatalog.debian))
+    }
+
+    @Test
+    fun `ensurePrepared aplica compat glibc a rootfs instalado anteriormente`() = runBlocking {
+        val compat = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
+        val compatRepo = FileDistroRepository(baseDir, glibcCompatLibrary = { compat })
+        val rootfs = createInstalledTree(DistroCatalog.ubuntu)
+        val libc = File(rootfs, "usr/lib/aarch64-linux-gnu/libc.so.6")
+        libc.parentFile?.mkdirs()
+        libc.writeText("fake libc")
+
+        val result = compatRepo.ensurePrepared(DistroCatalog.ubuntu)
+
+        assertTrue(result.isSuccess)
+        assertArrayEquals(compat, File(rootfs, "usr/local/lib/liblinkfix.so").readBytes())
+        assertEquals(
+            "/usr/local/lib/liblinkfix.so\n",
+            File(rootfs, "etc/ld.so.preload").readText(),
+        )
+    }
+
+    @Test
+    fun `ensurePrepared ignora distro nao instalada`() = runBlocking {
+        val result = repo.ensurePrepared(DistroCatalog.debian)
+        assertTrue(result.isSuccess)
+        assertFalse(repo.rootfsDir(DistroCatalog.debian).exists())
     }
 }

@@ -47,4 +47,30 @@ class ProotCommandBuilderTest {
         assertTrue(env["PATH"]!!.contains("/bin"))
         assertTrue(!env["PATH"]!!.contains("termux"))
     }
+
+    @Test
+    fun `comando interativo prefere bash quando existe no rootfs`() {
+        val ubuntu = File(filesDir, "distros/ubuntu")
+        File(ubuntu, "bin").mkdirs()
+        File(ubuntu, "bin/bash").writeText("")
+        val cmd = builder.buildInteractiveCommand(ubuntu)
+        assertEquals(listOf("/bin/bash", "-l"), cmd.takeLast(2))
+        assertEquals("/bin/bash", builder.interactiveShell(ubuntu))
+        val env = builder.interactiveEnvironment(ubuntu)
+        assertEquals("/bin/bash", env["SHELL"])
+        assertEquals("/root/.bash_history", env["HISTFILE"])
+        assertEquals("history -a", env["PROMPT_COMMAND"])
+    }
+
+    @Test
+    fun `comando interativo usa sh quando nao ha bash`() {
+        val alpine = File(filesDir, "distros/alpine")
+        File(alpine, "bin").mkdirs()
+        File(alpine, "bin/busybox").writeText("")
+        assertEquals(listOf("/bin/sh", "-l"), builder.buildInteractiveCommand(alpine).takeLast(2))
+        assertEquals("/bin/sh", builder.interactiveShell(alpine))
+        val env = builder.interactiveEnvironment(alpine)
+        assertEquals("/bin/sh", env["SHELL"])
+        assertEquals("/root/.bash_history", env["HISTFILE"])
+    }
 }
