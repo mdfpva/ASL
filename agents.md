@@ -341,3 +341,15 @@ Antes de submeter código, verificar:
    - Suporte a interface gráfica (Termux:X11 integration).
    - Marketplace de distros (download automático de rootfs).
    - Backup e restore de containers.
+
+5. **Publicação e distribuição (`v0.4.2`):**
+   - ✅ Licença AGPL-3.0-or-later para o código original, aviso legal na app
+     e metadados iniciais em inglês.
+   - ✅ Workflow de CI/GitHub Release e verificação por `make verify`.
+   - ⏳ Configurar uma chave de assinatura persistente e os GitHub Actions
+     secrets; só depois publicar uma tag de Release.
+   - ⏳ Definir a migração dos APKs debug para a assinatura oficial sem perder
+     os rootfs instalados (backup/export antes da primeira instalação oficial).
+   - ⏳ Para F-Droid: incluir/obter fonte completa de PRoot e das bibliotecas
+     nativas, compilar tudo de forma reproduzível e auditar as licenças.
+   - ⏳ Preparar e submeter a receita de build ao repositório `fdroiddata`.
