@@ -1,6 +1,6 @@
 GRADLE ?= gradle
 ANDROID_HOME ?= $(HOME)/android-sdk
-VERSION := 0.4.1
+VERSION := 0.4.2
 APK := app/build/outputs/apk/debug/app-debug.apk
 DOWNLOAD_DIR ?= /sdcard/Download
 VERSIONED_APK := $(DOWNLOAD_DIR)/wslandroid-v$(VERSION)-debug.apk

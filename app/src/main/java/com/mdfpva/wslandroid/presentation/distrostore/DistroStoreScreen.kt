@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -55,12 +57,18 @@ fun DistroStoreScreen(
     modifier: Modifier = Modifier,
 ) {
     var pendingUninstallId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showLegalNotices by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(text = stringResource(id = R.string.app_name)) },
+                actions = {
+                    TextButton(onClick = { showLegalNotices = true }) {
+                        Text(text = "Licenses")
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -96,6 +104,42 @@ fun DistroStoreScreen(
                 )
             }
         }
+    }
+
+    if (showLegalNotices) {
+        AlertDialog(
+            onDismissRequest = { showLegalNotices = false },
+            title = { Text(text = "Licenses and legal notices") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .height(280.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("WSL for Android")
+                    Text("Copyright © 2026 WSL for Android contributors.")
+                    Text(
+                        "This app is free software licensed under the GNU Affero General " +
+                            "Public License, version 3 or (at your option) any later version.",
+                    )
+                    Text(
+                        "This software is provided AS IS, without warranty of any kind. " +
+                            "See the full license at https://www.gnu.org/licenses/agpl-3.0.html " +
+                            "or in the LICENSE file in the source repository.",
+                    )
+                    Text(
+                        "This app includes PRoot, which is separately licensed under GPL-2.0. " +
+                            "See third_party/proot/COPYING and the source repository for notices.",
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLegalNotices = false }) {
+                    Text(text = "Close")
+                }
+            },
+        )
     }
 
     val pendingUninstall = uiState.items.firstOrNull { it.distro.id == pendingUninstallId }

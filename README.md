@@ -6,7 +6,7 @@ shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades (v0.4.1)
+## Funcionalidades (v0.4.2)
 
 - **Distro Store** com três distribuições (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
@@ -120,9 +120,19 @@ termux-open /sdcard/Download/wslandroid-debug.apk
 `gradle.properties` está ajustado para dispositivos com pouca RAM
 (`-Xmx1536m`, metaspace 768 MB, sem daemon persistente, 2 workers).
 
+## Publicação
+
+- Releases GitHub: ver [`docs/PUBLISHING.md`](docs/PUBLISHING.md). Tags `v*`
+  executam testes e publicam o APK assinado e checksums; requer configurar
+  uma chave persistente nos GitHub Actions secrets.
+- F-Droid: metadados iniciais em `fastlane/metadata/android/en-US/`.
+  O código original está sob AGPL-3.0-or-later (ver `LICENSE`); antes da
+  submissão é necessário substituir/auditar os binários nativos pré-compilados
+  e preparar um build reproduzível a partir do código-fonte.
+
 ## Testes
 
-- Unitários (JVM): `gradle :app:testDebugUnitTest` — 70 testes
+- Unitários (JVM): `gradle :app:testDebugUnitTest` — 72 testes
   (`RootfsPaths`, `RootfsCompression`, `RootfsExtractor`,
   `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`,
   `TerminalMetrics`, `Utf8StreamDecoder`, `ProotCommandBuilder`,

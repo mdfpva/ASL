@@ -1,0 +1,13 @@
+Run Linux distributions on your Android device without root, powered by PRoot.
+
+Features:
+• Install Alpine Linux, Ubuntu Base or Debian from the built-in distro store.
+• Use an interactive terminal with PTY support, colours, scrollback and Vim.
+• Resize the terminal and zoom with pinch gestures.
+• Select, copy and paste terminal text.
+• Access the app's shared Android files from Linux at ~/storage.
+• Keep shell history between terminal sessions.
+
+Distributions and root filesystems are downloaded by the app when you choose
+to install them. Linux packages installed later are managed by each distro's
+own package manager.
