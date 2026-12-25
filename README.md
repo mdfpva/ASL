@@ -6,7 +6,7 @@ shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades (v0.4)
+## Funcionalidades (v0.4.1)
 
 - **Distro Store** com três distribuições (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
@@ -92,16 +92,25 @@ Pré-requisitos: JDK 17, Gradle 9.9.4, Android SDK em `~/android-sdk`
 clang do Termux para recompilar o shim PTY, `$JAVA_HOME` a apontar para o JDK.
 
 ```bash
+# Build e cópia da APK para /sdcard/Download (recomendado)
+make apk
+
+# Testes unitários + build/cópia da APK
+make verify
+
+# Abrir o instalador da APK versionada (Termux)
+make open
+
+# Alternativa manual:
+export ANDROID_HOME="$HOME/android-sdk"
+gradle :app:testDebugUnitTest :app:assembleDebug --console=plain
+
 # Shim PTY (só necessário se alterares o pty_shim.c)
 bash scripts/build-pty-shim.sh
 
 # Compat hard links glibc (só necessário se alterares o linkfix.c; requer
 # headers glibc do guest — ver cabeçalho de scripts/build-linkfix.sh)
 bash scripts/build-linkfix.sh
-
-# Testes unitários + APK debug (no Termux usar em background: ~4-19 min)
-export ANDROID_HOME="$HOME/android-sdk"
-gradle :app:testDebugUnitTest :app:assembleDebug --console=plain
 
 # Instalar (sem adb)
 cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/wslandroid-debug.apk
