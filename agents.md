@@ -325,7 +325,7 @@ Antes de submeter código, verificar:
    - Criar wrapper básico do PRoot.
    - Implementar emulador de terminal simples (sem cores, com PTY via shim JNI).
 
-2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.5.0`)
+2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.5.1`)
    - ✅ Adicionar suporte a múltiplas distros (Debian, Ubuntu).
    - ✅ Implementar bind mounts para ficheiros do Android (`/mnt/android_storage`
      via `getExternalFilesDir`, atalho `~/storage`).
@@ -342,7 +342,7 @@ Antes de submeter código, verificar:
    - Marketplace de distros (download automático de rootfs).
    - Backup e restore de containers.
 
-5. **Publicação e distribuição (`v0.5.0`):**
+5. **Publicação e distribuição (`v0.5.1`):**
    - ✅ Licença AGPL-3.0-or-later para o código original, aviso legal na app
      e metadados iniciais em inglês.
    - ✅ Workflow de CI/GitHub Release e verificação por `make verify`.

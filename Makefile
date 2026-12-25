@@ -1,6 +1,6 @@
 GRADLE ?= gradle
 ANDROID_HOME ?= $(HOME)/android-sdk
-VERSION := 0.5.0
+VERSION := 0.5.1
 APK := app/build/outputs/apk/debug/app-debug.apk
 DOWNLOAD_DIR ?= /sdcard/Download
 VERSIONED_APK := $(DOWNLOAD_DIR)/asl-v$(VERSION)-debug.apk

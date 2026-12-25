@@ -6,7 +6,7 @@ shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades (v0.5.0)
+## Funcionalidades (v0.5.1)
 
 - **Distro Store** com três distribuições (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
