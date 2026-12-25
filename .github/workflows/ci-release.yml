@@ -90,7 +90,7 @@ jobs:
       - name: Prepare release assets and checksums
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/release/app-release.apk "release-assets/WSL-for-Android-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-assets/ASL-${GITHUB_REF_NAME}.apk"
           cd release-assets
           sha256sum *.apk > SHA256SUMS
 

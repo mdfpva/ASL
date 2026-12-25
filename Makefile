@@ -1,10 +1,10 @@
 GRADLE ?= gradle
 ANDROID_HOME ?= $(HOME)/android-sdk
-VERSION := 0.4.2
+VERSION := 0.5.0
 APK := app/build/outputs/apk/debug/app-debug.apk
 DOWNLOAD_DIR ?= /sdcard/Download
-VERSIONED_APK := $(DOWNLOAD_DIR)/wslandroid-v$(VERSION)-debug.apk
-DEBUG_APK := $(DOWNLOAD_DIR)/wslandroid-debug.apk
+VERSIONED_APK := $(DOWNLOAD_DIR)/asl-v$(VERSION)-debug.apk
+DEBUG_APK := $(DOWNLOAD_DIR)/asl-debug.apk
 
 .PHONY: help apk test verify open clean
 

@@ -3,7 +3,7 @@
 # distros glibc (Ubuntu/Debian) a partir de app/src/main/cpp/linkfix.c.
 #
 # Precisa dos headers da glibc do guest (libc6-dev + linux-libc-dev). Por
-# omissão usa os extraídos em ~/.cache/wslandroid/debian-test/opt/devroot;
+# omissão usa os extraídos em ~/.cache/asl/debian-test/opt/devroot;
 # podes gerar o mesmo a partir de qualquer rootfs Debian/Ubuntu:
 #   apt-get download libc6-dev linux-libc-dev
 #   mkdir -p /opt/devroot
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEV_ROOT="${GLIBC_DEV_ROOT:-$HOME/.cache/wslandroid/debian-test/opt/devroot}"
+DEV_ROOT="${GLIBC_DEV_ROOT:-$HOME/.cache/asl/debian-test/opt/devroot}"
 OUT="$ROOT/app/src/main/assets/liblinkfix.aarch64.so"
 mkdir -p "$(dirname "$OUT")"
 

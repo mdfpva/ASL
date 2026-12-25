@@ -1,7 +1,7 @@
-# Android Linux Container (WSL-like) - Agent Instructions
+# ASL - Android Linux Environment
 
 ## 🎯 Contexto do Projeto
-Estás a ajudar a desenvolver uma aplicação Android nativa que funciona como um "WSL para Android". O objetivo é permitir que o utilizador escolha e execute distribuições Linux completas (Debian, Arch, Ubuntu, Alpine) diretamente no Android, sem necessidade de root, usando PRoot.
+Estás a ajudar a desenvolver uma aplicação Android nativa que funciona como um "ASL". O objetivo é permitir que o utilizador escolha e execute distribuições Linux completas (Debian, Arch, Ubuntu, Alpine) diretamente no Android, sem necessidade de root, usando PRoot.
 
 **Requisitos Fundamentais:**
 1. Escolha e instalação de múltiplas distribuições Linux (rootfs).
@@ -40,7 +40,7 @@ Estás a ajudar a desenvolver uma aplicação Android nativa que funciona como u
 
 O projeto segue a arquitetura limpa (Clean Architecture) com separação clara de responsabilidades:
 
-com.mdfpva.wslandroid/
+com.mdfpva.asl/
 ├── data/
 │   ├── local/
 │   │   ├── db/              // Room Database - distros instaladas, configurações
@@ -136,7 +136,7 @@ Camadas:
 O PRoot permite montar diretórios do Android dentro do Linux. O comando base é:
 ```bash
 proot \
-  -r /data/data/com.mdfpva.wslandroid/files/distros/alpine \
+  -r /data/data/com.mdfpva.asl/files/distros/alpine \
   -b /dev \
   -b /proc \
   -b /sys \
@@ -146,7 +146,7 @@ proot \
 ```
 
 **Notas (MVP):**
-- O `applicationId`/`namespace` é `com.mdfpva.wslandroid` (o `filesDir` da app é `/data/data/com.mdfpva.wslandroid/files`).
+- O `applicationId`/`namespace` é `com.mdfpva.asl` (o `filesDir` da app é `/data/data/com.mdfpva.asl/files`).
 - O Alpine minirootfs só traz BusyBox: **usar `/bin/sh`** (o `apk` pode instalar `bash` depois).
 - `-0` (fake root) faz o shell ver-se como root dentro do container.
 - Bind mounts de `/sdcard`/`/storage/emulated/0` ficam para a Semana 3-4 (permissões).
@@ -181,7 +181,7 @@ proot \
 - Suportar **teclas especiais** (Ctrl, Alt, Tab, setas).
 
 ### 5. Build e SDK (ambiente Termux/aarch64)
-- `applicationId`/`namespace`: `com.mdfpva.wslandroid`; `minSdk 26`, `targetSdk 36`, `compileSdk 37` (`compileSdkMinor 2`).
+- `applicationId`/`namespace`: `com.mdfpva.asl`; `minSdk 26`, `targetSdk 36`, `compileSdk 37` (`compileSdkMinor 2`).
 - Stack: AGP 9.5.3 (Kotlin integrado, KGP 2.2.10), plugin Compose `org.jetbrains.kotlin.plugin.compose` 2.5.0, Compose BOM 2026.12.00, JDK 17.
 - O `aapt2` do Maven é x86_64 e não corre em aarch64: definir `android.aapt2FromMavenOverride=$PREFIX/bin/aapt2` em `~/.gradle/gradle.properties` (o `aapt2` nativo do Termux é usado).
 - `gradle.properties` do projeto limita memória (`-Xmx1280m`, `parallel=false`, `kotlin.compiler.execution.strategy=in-process`) para o LMK do Android não matar o daemon.
@@ -214,7 +214,7 @@ proot \
 
 ### Quando Corrigir um Bug
 1. **Reproduzir:** Entender os passos para reproduzir o erro.
-2. **Analisar logs:** Usar `adb logcat | grep "com.mdfpva.wslandroid"` para filtrar logs relevantes.
+2. **Analisar logs:** Usar `adb logcat | grep "com.mdfpva.asl"` para filtrar logs relevantes.
 3. **Isolar o problema:** Identificar se é UI, lógica de negócio, ou problema do PRoot.
 4. **Corrigir:** Fazer a mudança mínima necessária.
 5. **Verificar:** Testar se o bug foi resolvido e se não introduziu novos problemas.
@@ -243,7 +243,7 @@ proot \
 ### Debug e Logs
 ```bash
 # Ver logs da app em tempo real
-adb logcat | grep "com.mdfpva.wslandroid"
+adb logcat | grep "com.mdfpva.asl"
 
 # Ver logs do PRoot (se ativado)
 adb logcat | grep "proot"
@@ -325,7 +325,7 @@ Antes de submeter código, verificar:
    - Criar wrapper básico do PRoot.
    - Implementar emulador de terminal simples (sem cores, com PTY via shim JNI).
 
-2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.4.2`)
+2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.5.0`)
    - ✅ Adicionar suporte a múltiplas distros (Debian, Ubuntu).
    - ✅ Implementar bind mounts para ficheiros do Android (`/mnt/android_storage`
      via `getExternalFilesDir`, atalho `~/storage`).
@@ -342,7 +342,7 @@ Antes de submeter código, verificar:
    - Marketplace de distros (download automático de rootfs).
    - Backup e restore de containers.
 
-5. **Publicação e distribuição (`v0.4.2`):**
+5. **Publicação e distribuição (`v0.5.0`):**
    - ✅ Licença AGPL-3.0-or-later para o código original, aviso legal na app
      e metadados iniciais em inglês.
    - ✅ Workflow de CI/GitHub Release e verificação por `make verify`.

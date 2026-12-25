@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-    namespace = "com.mdfpva.wslandroid"
+    namespace = "com.mdfpva.asl"
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.mdfpva.wslandroid"
+        applicationId = "com.mdfpva.asl"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.4.2"
+        versionCode = 7
+        versionName = "0.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

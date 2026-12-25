@@ -2,7 +2,7 @@
  * pty_shim.c — ponte JNI mínima para criar um PTY e lançar um processo
  * (o PRoot) com stdin/stdout/stderr ligados ao terminal.
  *
- * API exposta (classe Kotlin com.mdfpva.wslandroid.core.terminal.PtyNative):
+ * API exposta (classe Kotlin com.mdfpva.asl.core.terminal.PtyNative):
  *   IntArray createSubprocess(argv, envp, cwd, rows, cols) -> [pid, masterFd] ou [-1, -1]
  *   int readBytes(fd, buffer)            -> bytes lidos (>0), 0/-1 no fim
  *   int writeBytes(fd, data, off, len)   -> bytes escritos ou -1
@@ -30,7 +30,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-#define JNI_FN(name) Java_com_mdfpva_wslandroid_core_terminal_PtyNative_##name
+#define JNI_FN(name) Java_com_mdfpva_asl_core_terminal_PtyNative_##name
 
 static char **to_c_array(JNIEnv *env, jobjectArray array) {
     if (array == NULL) {

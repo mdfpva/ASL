@@ -1,4 +1,4 @@
-# WSL for Android
+# ASL
 
 App Android em Kotlin + Jetpack Compose que corre distribuições Linux
 (arm64-v8a) sem root, usando **PRoot** e um **terminal PTY** próprio via
@@ -6,7 +6,7 @@ shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades (v0.4.2)
+## Funcionalidades (v0.5.0)
 
 - **Distro Store** com três distribuições (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
@@ -31,7 +31,7 @@ shim JNI em C.
   bind mounts `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; shell interativo
   `/bin/bash -l` em Ubuntu/Debian e `/bin/sh -l` (BusyBox ash) em Alpine.
 - **Armazenamento Android**: a pasta externa privada da app
-  (`Android/data/com.mdfpva.wslandroid/files`, via `getExternalFilesDir`) é
+  (`Android/data/com.mdfpva.asl/files`, via `getExternalFilesDir`) é
   montada em `/mnt/android_storage` em todas as distros, com atalho
   `~/storage`, sem permissões especiais; criada automaticamente se não existir.
 - PRoot embutido no APK (`jniLibs/arm64-v8a`, `useLegacyPackaging = true`)
@@ -64,7 +64,7 @@ shim JNI em C.
 ## Estrutura
 
 ```
-app/src/main/java/com/mdfpva/wslandroid/
+app/src/main/java/com/mdfpva/asl/
   core/proot/        ProotCommandBuilder, ProotExecutor
   core/rootfs/       RootfsDownloader, RootfsExtractor, RootfsCompression,
                      RootfsPaths, Sha256
@@ -74,9 +74,9 @@ app/src/main/java/com/mdfpva/wslandroid/
   domain/model/      Distro, DistroCatalog (Alpine, Ubuntu, Debian),
                      InstallState
   domain/repository/ DistroRepository
-  presentation/      WslAndroidApp (NavHost), distrostore/, terminal/,
+  presentation/      AslApp (NavHost), distrostore/, terminal/,
                      TerminalInputView, TerminalMetrics, theme/
-  AppContainer.kt    Injeção de dependências manual + WslApplication
+  AppContainer.kt    Injeção de dependências manual + AslApplication
 app/src/main/cpp/    pty_shim.c, linkfix.c (compat hard links glibc)
 app/src/main/assets/ liblinkfix.aarch64.so (gerada por build-linkfix.sh)
 app/src/main/jniLibs/arm64-v8a/  libproot*.so, libtalloc.so,
@@ -113,8 +113,8 @@ bash scripts/build-pty-shim.sh
 bash scripts/build-linkfix.sh
 
 # Instalar (sem adb)
-cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/wslandroid-debug.apk
-termux-open /sdcard/Download/wslandroid-debug.apk
+cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/asl-debug.apk
+termux-open /sdcard/Download/asl-debug.apk
 ```
 
 `gradle.properties` está ajustado para dispositivos com pouca RAM

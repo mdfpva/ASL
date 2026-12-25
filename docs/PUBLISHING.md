@@ -7,17 +7,25 @@ APK, attaches it to a GitHub Release, and publishes a `SHA256SUMS` file.
 
 ### One-time signing setup
 
-Create a persistent Android release keystore and keep a secure backup. Never
-commit the keystore or passwords. The same key must be used for every update
-published through GitHub, or Android will reject updates over the previous APK.
+Create a persistent Android release keystore outside the repository and keep
+two secure backups. Never commit the keystore or passwords. The same key must
+be used for every update published through GitHub, or Android will reject
+updates over the previous APK.
 
 For example, create one locally (choose and safely store your own passwords):
 
 ```sh
+mkdir -p "$HOME/.android"
 keytool -genkeypair -v \
-  -keystore release.keystore \
-  -alias wslandroid \
+  -keystore "$HOME/.android/asl-release.jks" \
+  -alias asl \
   -keyalg RSA -keysize 3072 -validity 10000
+```
+
+Check that the alias is present:
+
+```sh
+keytool -list -keystore "$HOME/.android/asl-release.jks" -alias asl
 ```
 
 Add these repository **Actions secrets**:
@@ -30,14 +38,20 @@ Add these repository **Actions secrets**:
 In Termux, the keystore can be encoded with:
 
 ```sh
-base64 -w 0 release.keystore
+base64 -w 0 "$HOME/.android/asl-release.jks"
 ```
+
+On GitHub, open **Settings → Secrets and variables → Actions → New repository
+secret** once for each name above. Paste the base64 output as the keystore
+secret and enter each password/alias in its matching secret. Do not send these
+values in chat or commit them to Git.
 
 To publish a release after the secrets are configured:
 
 ```sh
 git push origin main
-git push origin v0.4.2
+git tag -a v0.5.0 -m "ASL v0.5.0"
+git push origin v0.5.0
 ```
 
 Use the next version tag for subsequent releases. The workflow intentionally
@@ -68,7 +82,7 @@ Before submission, address these source/reproducibility requirements:
 4. Test a clean F-Droid-style build with network access disabled after source
    and dependencies have been fetched, and verify that the produced APK is
    reproducible and contains no unexpected proprietary components.
-5. Submit the app id `com.mdfpva.wslandroid`, current version metadata, build
+5. Submit the app id `com.mdfpva.asl`, current version metadata, build
    recipe and store metadata to `fdroiddata`.
 
 The GitHub workflow signs its APK with the project's release key. F-Droid

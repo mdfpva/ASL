@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "wslandroid"
+rootProject.name = "asl"
 include(":app")
