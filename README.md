@@ -6,7 +6,7 @@ shim JNI em C.
 
 > Especificação completa, decisões técnicas e roadmap: [`agents.md`](agents.md).
 
-## Funcionalidades (v0.3)
+## Funcionalidades (v0.4)
 
 - **Distro Store** com três distribuições (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
@@ -30,6 +30,10 @@ shim JNI em C.
 - Wrapper PRoot (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`,
   bind mounts `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; shell interativo
   `/bin/bash -l` em Ubuntu/Debian e `/bin/sh -l` (BusyBox ash) em Alpine.
+- **Armazenamento Android**: a pasta externa privada da app
+  (`Android/data/com.mdfpva.wslandroid/files`, via `getExternalFilesDir`) é
+  montada em `/mnt/android_storage` em todas as distros, com atalho
+  `~/storage`, sem permissões especiais; criada automaticamente se não existir.
 - PRoot embutido no APK (`jniLibs/arm64-v8a`, `useLegacyPackaging = true`)
   com loader passado por `PROOT_LOADER` e `PATH`/ambiente limpos.
 - Terminal interativo: shim PTY JNI (`app/src/main/cpp/pty_shim.c`),

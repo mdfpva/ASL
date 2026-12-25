@@ -28,6 +28,29 @@ class ProotCommandBuilderTest {
     }
 
     @Test
+    fun `monta armazenamento android em mnt android_storage`() {
+        val cmd = builder.buildInteractiveCommand(rootfs)
+        val storage = File(filesDir, "android_storage")
+        val mount = "${storage.absolutePath}:/mnt/android_storage"
+        val index = cmd.indexOf(mount)
+        assertTrue("bind mount em falta: $cmd", index > 0)
+        assertEquals("-b", cmd[index - 1])
+        assertTrue(storage.isDirectory)
+    }
+
+    @Test
+    fun `bind mount usa pasta externa personalizada`() {
+        val storage = File(filesDir, "external_files")
+        val custom = ProotCommandBuilder(filesDir, nativeDir, storage)
+        val cmd = custom.buildCommand(rootfs, "ls -la /mnt/android_storage")
+        val mount = "${storage.absolutePath}:/mnt/android_storage"
+        val index = cmd.indexOf(mount)
+        assertTrue(index > 0)
+        assertEquals("-b", cmd[index - 1])
+        assertTrue(storage.isDirectory)
+    }
+
+    @Test
     fun `comando nao interativo usa sh menos c`() {
         val cmd = builder.buildCommand(rootfs, "cat /etc/alpine-release")
         assertEquals(listOf("/bin/sh", "-c", "cat /etc/alpine-release"), cmd.takeLast(3))

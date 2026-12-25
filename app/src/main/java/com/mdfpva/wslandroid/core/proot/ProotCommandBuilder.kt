@@ -12,6 +12,7 @@ import java.nio.file.Files
 class ProotCommandBuilder(
     private val filesDir: File,
     private val nativeLibraryDir: File,
+    private val androidStorageDir: File = File(filesDir, "android_storage"),
 ) {
     val prootBinary: File get() = File(nativeLibraryDir, PROOT_LIBRARY)
     val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
@@ -79,15 +80,24 @@ class ProotCommandBuilder(
         workDir: String = DEFAULT_WORK_DIR,
     ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-c", shellCommand)
 
-    fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> = listOf(
-        prootBinary.absolutePath,
-        "-r", rootfsDir.absolutePath,
-        "-b", "/dev",
-        "-b", "/proc",
-        "-b", "/sys",
-        "-w", workDir,
-        "-0",
-    )
+    /**
+     * Bind mounts base do PRoot. `/mnt/android_storage` aponta para a pasta
+     * externa privada da app (criada se ainda não existir); o destino dentro
+     * do rootfs é criado por `RootfsExtractor.prepareRootfs`.
+     */
+    fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> {
+        androidStorageDir.mkdirs()
+        return listOf(
+            prootBinary.absolutePath,
+            "-r", rootfsDir.absolutePath,
+            "-b", "/dev",
+            "-b", "/proc",
+            "-b", "/sys",
+            "-b", "${androidStorageDir.absolutePath}:$GUEST_STORAGE_DIR",
+            "-w", workDir,
+            "-0",
+        )
+    }
 
     /**
      * Ambiente limpo para o PRoot. O ambiente herdado da app Android (PATH do
@@ -115,6 +125,7 @@ class ProotCommandBuilder(
         const val DEFAULT_SHELL = "/bin/sh"
         const val BASH_SHELL = "/bin/bash"
         const val DEFAULT_WORK_DIR = "/root"
+        const val GUEST_STORAGE_DIR = "/mnt/android_storage"
         const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     }
 }

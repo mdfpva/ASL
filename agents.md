@@ -325,9 +325,10 @@ Antes de submeter código, verificar:
    - Criar wrapper básico do PRoot.
    - Implementar emulador de terminal simples (sem cores, com PTY via shim JNI).
 
-2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.3.2`)
+2. **Funcionalidades Core (Semana 3-4):** 🔄 em curso (`v0.4.0`)
    - ✅ Adicionar suporte a múltiplas distros (Debian, Ubuntu).
-   - ⏳ Implementar bind mounts para ficheiros do Android (próximo passo).
+   - ✅ Implementar bind mounts para ficheiros do Android (`/mnt/android_storage`
+     via `getExternalFilesDir`, atalho `~/storage`).
    - ✅ Melhorar emulador de terminal (cores, PTY, reflow, zoom pinça,
      seleção/cópia/colagem, histórico persistente).
 

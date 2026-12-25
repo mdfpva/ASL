@@ -26,11 +26,19 @@ class AppContainer(context: Context) {
 
     val filesDir: File get() = appContext.filesDir
 
+    /**
+     * Pasta partilhada com as distros em `/mnt/android_storage`: diretório de
+     * ficheiros externos privado da app, visível no gestor de ficheiros/USB em
+     * `Android/data/com.mdfpva.wslandroid/files` (sem permissões especiais).
+     */
+    val androidStorageDir: File
+        get() = appContext.getExternalFilesDir(null) ?: File(filesDir, "android_storage")
+
     val nativeLibraryDir: File
         get() = File(appContext.applicationInfo.nativeLibraryDir.orEmpty())
 
     val prootCommandBuilder: ProotCommandBuilder by lazy {
-        ProotCommandBuilder(filesDir, nativeLibraryDir)
+        ProotCommandBuilder(filesDir, nativeLibraryDir, androidStorageDir)
     }
 
     val prootExecutor: ProotExecutor by lazy {

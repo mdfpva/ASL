@@ -128,6 +128,15 @@ class RootfsExtractor(
             }
         // /tmp escrevível por todos (sticky, como num Linux normal).
         chmod(File(rootfsDir, "tmp"), 0b1_111_111_111)
+        // Atalho ~/storage -> /mnt/android_storage (bind mount feito pelo PRoot).
+        val storageLink = File(rootfsDir, "root/storage").toPath()
+        if (!Files.exists(storageLink) && !Files.isSymbolicLink(storageLink)) {
+            try {
+                Os.symlink("/mnt/android_storage", storageLink.toString())
+            } catch (_: Exception) {
+                // Sem symlink: /mnt/android_storage continua acessível diretamente.
+            }
+        }
         // DNS público no MVP (o Android não expõe /etc/resolv.conf à app).
         writeConfigFile(
             File(rootfsDir, "etc/resolv.conf"),
