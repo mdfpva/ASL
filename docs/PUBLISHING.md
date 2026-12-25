@@ -50,8 +50,8 @@ To publish a release after the secrets are configured:
 
 ```sh
 git push origin main
-git tag -a v0.5.1 -m "ASL v0.5.1"
-git push origin v0.5.1
+git tag -a v0.5.2 -m "ASL v0.5.2"
+git push origin v0.5.2
 ```
 
 Use the next version tag for subsequent releases. The workflow intentionally

@@ -23,8 +23,9 @@ class FileDistroRepositoryTest {
         val rootfs = repo.rootfsDir(distro)
         File(rootfs, "bin").mkdirs()
         File(rootfs, "bin/busybox").writeText("busybox")
-        // Symlink absoluto como no tar do Alpine: não resolve no host.
-        Files.createSymbolicLink(File(rootfs, "bin/sh").toPath(), File("/bin/busybox").toPath())
+        // Symlink absoluto pendente, independentemente dos ficheiros do host.
+        val hostTarget = File(baseDir, "missing-host-busybox").absoluteFile
+        Files.createSymbolicLink(File(rootfs, "bin/sh").toPath(), hostTarget.toPath())
         File(rootfs, "etc").mkdirs()
         File(rootfs, "etc/os-release").writeText("ID=${distro.id}\n")
         File(baseDir, "meta").mkdirs()
