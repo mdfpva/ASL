@@ -25,8 +25,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Testes instrumentados do MVP: correm no dispositivo e exercitam o
- * repositório real (download/extração), o PRoot (ProcessBuilder) e o PTY.
+ * Instrumented MVP tests: run on a device and exercise the real repository
+ * (download/extraction), PRoot (`ProcessBuilder`), and PTY.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -41,18 +41,18 @@ class MvpDeviceTest {
     fun test1_installAlpine() = runBlocking {
         val states = repo.install(DistroCatalog.alpine).toList()
         val last = states.last()
-        assertTrue("Último estado inesperado: $last", last is InstallState.Ready)
-        assertTrue("Rootfs não marcado como instalado", repo.isInstalled(DistroCatalog.alpine))
-        assertTrue("Falta /bin/busybox", File(rootfs, "bin/busybox").exists())
+        assertTrue("Unexpected final state: $last", last is InstallState.Ready)
+        assertTrue("Rootfs is not marked as installed", repo.isInstalled(DistroCatalog.alpine))
+        assertTrue("Missing /bin/busybox", File(rootfs, "bin/busybox").exists())
         assertTrue(
-            "/bin/sh deveria ser um symlink",
+            "/bin/sh should be a symlink",
             java.nio.file.Files.isSymbolicLink(File(rootfs, "bin/sh").toPath()),
         )
         assertEquals(
             "3.25.1",
             File(rootfs, "etc/alpine-release").readText().trim(),
         )
-        assertTrue("Falta /etc/resolv.conf", File(rootfs, "etc/resolv.conf").exists())
+        assertTrue("Missing /etc/resolv.conf", File(rootfs, "etc/resolv.conf").exists())
     }
 
     @Test
@@ -103,8 +103,8 @@ class MvpDeviceTest {
         session.close()
         collector.cancel()
 
-        assertTrue("Timeout/reached=$reached; saída:\n$text", reached)
-        assertTrue("Sem PTY_OK; saída:\n$text", text.contains("PTY_OK"))
-        assertTrue("Sem versão; saída:\n$text", text.contains("3.25.1"))
+        assertTrue("Timeout/reached=$reached; output:\n$text", reached)
+        assertTrue("Missing PTY_OK; output:\n$text", text.contains("PTY_OK"))
+        assertTrue("Missing version; output:\n$text", text.contains("3.25.1"))
     }
 }

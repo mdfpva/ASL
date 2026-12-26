@@ -14,24 +14,24 @@ class TerminalSelectionTest {
     }
 
     @Test
-    fun `seleciona palavra sob o cursor`() {
-        val snapshot = snapshotWith(listOf("root@host:~# echo teste"))
+    fun `selects the word under the cursor`() {
+        val snapshot = snapshotWith(listOf("root@host:~# echo test"))
         val selection = wordSelectionAt(snapshot, 0, 18)!!
-        assertEquals("teste", selectedTerminalText(snapshot, selection))
+        assertEquals("test", selectedTerminalText(snapshot, selection))
     }
 
     @Test
-    fun `selecao em varias linhas ignora espacos finais`() {
+    fun `selection across multiple lines ignores trailing spaces`() {
         val snapshot = snapshotWith(listOf("abc", "def", "ghi"))
         val selection = TerminalSelection(0, 1, 2, 2)
         assertEquals("bc\ndef\ngh", selectedTerminalText(snapshot, selection))
     }
 
     @Test
-    fun `selecao invertida e normalizada`() {
+    fun `reversed selection is normalized`() {
         val snapshot = snapshotWith(listOf("abcdef"))
         val selection = TerminalSelection(0, 4, 0, 1)
-        // focusCol é exclusivo: [1, 4) -> "bcd"
+        // focusCol is exclusive: [1, 4) -> "bcd"
         assertEquals("bcd", selectedTerminalText(snapshot, selection))
         assertTrue(selection.contains(0, 1))
         assertTrue(selection.contains(0, 3))

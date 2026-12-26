@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Cálculo de SHA256 em streaming (sem carregar o ficheiro inteiro para memória).
+ * Calculates SHA256 as a stream without loading the entire file into memory.
  */
 object Sha256 {
 

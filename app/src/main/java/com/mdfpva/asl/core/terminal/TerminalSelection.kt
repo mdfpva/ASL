@@ -1,8 +1,8 @@
 package com.mdfpva.asl.core.terminal
 
 /**
- * Seleção de texto no terminal em coordenadas absolutas do buffer
- * (histórico + ecrã). [anchorCol] e [focusCol] são exclusivos no fim.
+ * Terminal text selection in absolute buffer coordinates
+ * (scrollback + screen). [anchorCol] and [focusCol] are exclusive at the end.
  */
 data class TerminalSelection(
     val anchorLine: Int,
@@ -10,7 +10,7 @@ data class TerminalSelection(
     val focusLine: Int,
     val focusCol: Int,
 ) {
-    /** Devolve a seleção com início <= fim. */
+    /** Returns the selection with start <= end. */
     fun normalized(): TerminalSelection =
         if (anchorLine < focusLine || (anchorLine == focusLine && anchorCol <= focusCol)) {
             this
@@ -27,11 +27,11 @@ data class TerminalSelection(
     }
 }
 
-/** Todas as linhas visíveis no buffer: histórico (ecrã principal) + ecrã. */
+/** All visible buffer lines: scrollback (main screen) + screen. */
 fun TerminalSnapshot.allTerminalLines(): List<List<TerminalCell>> =
     (if (altScreen) emptyList() else history) + screen
 
-/** Texto selecionado, com espaços finais removidos em cada linha. */
+/** Selected text, with trailing spaces removed from each line. */
 fun selectedTerminalText(snapshot: TerminalSnapshot, selection: TerminalSelection): String {
     val lines = snapshot.allTerminalLines()
     if (lines.isEmpty()) return ""
@@ -56,8 +56,8 @@ fun selectedTerminalText(snapshot: TerminalSnapshot, selection: TerminalSelectio
 }
 
 /**
- * Seleciona a palavra (sequência sem espaços) na posição indicada; se a
- * célula for espaço, seleciona essa célula.
+ * Selects the word (a sequence without spaces) at the given position; if the
+ * cell is a space, selects that cell.
  */
 fun wordSelectionAt(snapshot: TerminalSnapshot, line: Int, col: Int): TerminalSelection? {
     val lines = snapshot.allTerminalLines()

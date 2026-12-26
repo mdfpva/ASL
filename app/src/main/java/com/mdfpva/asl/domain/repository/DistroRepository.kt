@@ -6,34 +6,34 @@ import kotlinx.coroutines.flow.Flow
 import java.io.File
 
 /**
- * Acesso ao armazenamento e ciclo de vida dos rootfs das distros.
+ * Storage access and lifecycle management for distro rootfs files.
  */
 interface DistroRepository {
 
-    /** True se o rootfs da distro está extraído, íntegro e na versão esperada. */
+    /** True if the distro rootfs is extracted, valid, and at the expected version. */
     fun isInstalled(distro: Distro): Boolean
 
-    /** Identificadores das distros com marcador de instalação presente. */
+    /** IDs of distros with an installation marker. */
     fun installedIds(): Set<String>
 
-    /** Diretório do rootfs da distro (mesmo que ainda não exista). */
+    /** Directory of the distro rootfs (whether or not it exists yet). */
     fun rootfsDir(distro: Distro): File
 
     /**
-     * Instala a distro (download → verificação SHA256 → extração → preparação).
-     * Emite o progresso como [InstallState]; termina em [InstallState.Ready]
-     * ou [InstallState.Error]. Se já estiver instalada, emite [InstallState.Ready]
-     * imediatamente.
+     * Installs a distro (download → SHA256 verification → extraction → setup).
+     * Emits progress through [InstallState] and ends with [InstallState.Ready]
+     * or [InstallState.Error]. If already installed, emits [InstallState.Ready]
+     * immediately.
      */
     fun install(distro: Distro): Flow<InstallState>
 
     /**
-     * Garante que um rootfs já instalado tem a preparação atual aplicada
-     * (DNS, permissões, compatibilidade glibc). É idempotente e seguro para
-     * chamar antes de abrir o terminal, inclusive em instalações antigas.
+     * Ensures an installed rootfs has the current setup applied (DNS,
+     * permissions, glibc compatibility). Idempotent and safe to call before
+     * opening the terminal, including for older installations.
      */
     suspend fun ensurePrepared(distro: Distro): Result<Unit>
 
-    /** Remove o rootfs e os metadados da distro. */
+    /** Removes the distro rootfs and metadata. */
     suspend fun uninstall(distro: Distro): Result<Unit>
 }

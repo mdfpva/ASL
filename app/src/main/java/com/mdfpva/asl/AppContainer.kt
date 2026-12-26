@@ -19,7 +19,7 @@ class AslApplication : Application() {
 }
 
 /**
- * Injeção de dependências manual (MVP): uma única instância por processo.
+ * Manual dependency injection (MVP): one instance per process.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -27,9 +27,9 @@ class AppContainer(context: Context) {
     val filesDir: File get() = appContext.filesDir
 
     /**
-     * Pasta partilhada com as distros em `/mnt/android_storage`: diretório de
-     * ficheiros externos privado da app, visível no gestor de ficheiros/USB em
-     * `Android/data/com.mdfpva.asl/files` (sem permissões especiais).
+     * Directory shared with distros at `/mnt/android_storage`: the app's
+     * private external-files directory, visible through file managers/USB at
+     * `Android/data/com.mdfpva.asl/files` (no special permissions required).
      */
     val androidStorageDir: File
         get() = appContext.getExternalFilesDir(null) ?: File(filesDir, "android_storage")

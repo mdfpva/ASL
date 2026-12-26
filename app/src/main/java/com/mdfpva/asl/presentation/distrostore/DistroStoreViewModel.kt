@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Estado de uma distro no ecrã Distro Store. */
+/** State of a distro in the Distro Store screen. */
 data class DistroItem(
     val distro: Distro,
     val installState: InstallState,
@@ -50,7 +50,7 @@ class DistroStoreViewModel(
     private val uninstallJobs = mutableMapOf<String, Job>()
 
     init {
-        // Verifica que distros já estão instaladas (I/O fora da main thread).
+        // Check which distros are already installed (I/O off the main thread).
         viewModelScope.launch {
             val readyIds = withContext(Dispatchers.IO) {
                 repository.installedIds()
@@ -74,7 +74,7 @@ class DistroStoreViewModel(
         }
     }
 
-    /** Instala a distro (ou reemite Ready se já estiver instalada). */
+    /** Installs the distro (or emits Ready again if it is already installed). */
     fun onInstallClick(distroId: String) {
         val distro = findDistro(distroId) ?: return
         if (installJobs[distroId]?.isActive == true) return
@@ -89,7 +89,7 @@ class DistroStoreViewModel(
         }
     }
 
-    /** Remove o rootfs e os metadados da distro. */
+    /** Removes the distro rootfs and metadata. */
     fun onUninstallClick(distroId: String) {
         val distro = findDistro(distroId) ?: return
         if (installJobs[distroId]?.isActive == true) return

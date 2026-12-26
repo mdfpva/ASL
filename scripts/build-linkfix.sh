@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Compila a libraria de compatibilidade de hard links (LD_PRELOAD) para
-# distros glibc (Ubuntu/Debian) a partir de app/src/main/cpp/linkfix.c.
+# Build the hard-link compatibility library (LD_PRELOAD) for glibc distros
+# (Ubuntu/Debian) from app/src/main/cpp/linkfix.c.
 #
-# Precisa dos headers da glibc do guest (libc6-dev + linux-libc-dev). Por
-# omissão usa os extraídos em ~/.cache/asl/debian-test/opt/devroot;
-# podes gerar o mesmo a partir de qualquer rootfs Debian/Ubuntu:
+# Requires the guest glibc headers (libc6-dev + linux-libc-dev). By default,
+# uses the headers extracted to ~/.cache/asl/debian-test/opt/devroot.
+# You can create the same directory from any Debian/Ubuntu rootfs:
 #   apt-get download libc6-dev linux-libc-dev
 #   mkdir -p /opt/devroot
 #   for f in libc6-dev*.deb linux-libc-dev*.deb; do dpkg-deb -x "$f" /opt/devroot; done
 #
-# Uso: GLIBC_DEV_ROOT=/caminho/para/devroot bash scripts/build-linkfix.sh
+# Usage: GLIBC_DEV_ROOT=/path/to/devroot bash scripts/build-linkfix.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -12,9 +12,9 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Wrapper de `ProcessBuilder` para comandos PRoot não interativos
- * (verificação, scripts, tarefas futuras). O terminal interativo usa PTY
- * (ver `core/terminal`), porque o `ProcessBuilder` não cria pseudoterminais.
+ * `ProcessBuilder` wrapper for non-interactive PRoot commands (checks, scripts,
+ * and future tasks). The interactive terminal uses a PTY (see `core/terminal`)
+ * because `ProcessBuilder` does not create pseudoterminals.
  */
 class ProotExecutor(
     private val commandBuilder: ProotCommandBuilder,
@@ -43,7 +43,7 @@ class ProotExecutor(
                 }
                 .start()
         } catch (e: IOException) {
-            Log.e(TAG, "Falha ao arrancar o PRoot", e)
+            Log.e(TAG, "Failed to start PRoot", e)
             return@withContext Result.failure(e)
         }
 
@@ -58,8 +58,8 @@ class ProotExecutor(
                 val exitCode = withTimeoutOrNull(timeoutMs) { process.waitFor() }
                 if (exitCode == null) {
                     process.destroyForcibly()
-                    Log.e(TAG, "PRoot excedeu o timeout de ${timeoutMs}ms: $shellCommand")
-                    Result.failure(IOException("O comando excedeu o tempo limite (${timeoutMs}ms)."))
+                    Log.e(TAG, "PRoot timed out after ${timeoutMs}ms: $shellCommand")
+                    Result.failure(IOException("Command timed out after ${timeoutMs}ms."))
                 } else {
                     Result.success(CommandResult(exitCode, stdout.await(), stderr.await()))
                 }

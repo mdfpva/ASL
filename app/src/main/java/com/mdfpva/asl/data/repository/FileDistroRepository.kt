@@ -18,12 +18,12 @@ import java.io.IOException
 import java.nio.file.Files
 
 /**
- * Implementação em sistema de ficheiros do [DistroRepository].
+ * Filesystem-backed implementation of [DistroRepository].
  *
- * Layout dentro de `filesDir`:
- *   downloads/<id>-<versao>.tar.gz   (temporário; apagado após instalar)
- *   distros/<id>/                    (rootfs extraído)
- *   meta/<id>.version                (marcador de instalação concluída)
+ * Layout inside `filesDir`:
+ *   downloads/<id>-<version>.tar.gz (temporary; deleted after installation)
+ *   distros/<id>/                   (extracted rootfs)
+ *   meta/<id>.version               (installation-complete marker)
  */
 class FileDistroRepository(
     private val baseDir: File,
@@ -50,15 +50,15 @@ class FileDistroRepository(
     override fun isInstalled(distro: Distro): Boolean {
         val marker = versionFile(distro)
         if (!marker.exists() || marker.readText().trim() != distro.version) return false
-        // Os symlinks absolutos do rootfs (ex.: /bin/sh -> /bin/busybox ou
-        // -> /bin/dash) NÃO resolvem a partir do sistema anfitrião (Android).
-        // Por isso validamos entradas que existem em todas as distros sem seguir
-        // o link: `/bin/sh` e `/etc/os-release`.
+        // Absolute rootfs symlinks (e.g. /bin/sh -> /bin/busybox or /bin/dash)
+        // do NOT resolve from the host system (Android). Validate entries that
+        // exist in every distro without following the link: `/bin/sh` and
+        // `/etc/os-release`.
         val rootfs = rootfsDir(distro)
         return entryExists(rootfs, "bin/sh") && entryExists(rootfs, "etc/os-release")
     }
 
-    /** True se o caminho existir no rootfs (regular, diretório ou symlink, mesmo pendente). */
+    /** True if the path exists in the rootfs (file, directory, or even dangling symlink). */
     private fun entryExists(rootfs: File, relativePath: String): Boolean {
         val path = File(rootfs, relativePath).toPath()
         return Files.isRegularFile(path) || Files.isDirectory(path) || Files.isSymbolicLink(path)

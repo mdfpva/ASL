@@ -1,6 +1,6 @@
 package com.mdfpva.asl.presentation.terminal
 
-/** Métricas reais do texto do terminal, medidas com o `TextMeasurer` do Compose. */
+/** Actual terminal text metrics, measured with Compose's `TextMeasurer`. */
 internal data class TerminalLineMetrics(
     val firstLinePx: Float,
     val lineAdvancePx: Float,
@@ -8,8 +8,9 @@ internal data class TerminalLineMetrics(
 )
 
 /**
- * Número de linhas que cabem em [availableHeightPx] sem cortar a última linha.
- * A altura total de `n` linhas é `firstLineHeightPx + (n - 1) * lineAdvancePx`.
+ * Number of lines that fit within [availableHeightPx] without clipping the last
+ * line. The total height of `n` lines is
+ * `firstLineHeightPx + (n - 1) * lineAdvancePx`.
  */
 internal fun visibleTerminalRows(
     availableHeightPx: Float,
@@ -25,8 +26,8 @@ internal fun visibleTerminalRows(
 }
 
 /**
- * Número de colunas que cabem em [availableWidthPx] sem a última coluna
- * ultrapassar a largura visível.
+ * Number of columns that fit within [availableWidthPx] without the last column
+ * extending beyond the visible width.
  */
 internal fun visibleTerminalCols(
     availableWidthPx: Float,

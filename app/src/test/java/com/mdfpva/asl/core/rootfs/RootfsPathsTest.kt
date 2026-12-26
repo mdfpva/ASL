@@ -7,32 +7,32 @@ import org.junit.Test
 class RootfsPathsTest {
 
     @Test
-    fun `remove prefixo ponto-barra`() {
+    fun `removes dot-slash prefix`() {
         assertEquals("bin/sh", RootfsPaths.sanitizeEntryName("./bin/sh"))
         assertEquals("bin/busybox", RootfsPaths.sanitizeEntryName("./bin/busybox"))
     }
 
     @Test
-    fun `normaliza barras duplicadas e ponto`() {
+    fun `normalizes duplicate slashes and dot segments`() {
         assertEquals("a/b", RootfsPaths.sanitizeEntryName("a//b/"))
         assertEquals("a/b", RootfsPaths.sanitizeEntryName("a/./b"))
     }
 
     @Test
-    fun `rejeita caminhos absolutos`() {
+    fun `rejects absolute paths`() {
         assertNull(RootfsPaths.sanitizeEntryName("/etc/passwd"))
         assertNull(RootfsPaths.sanitizeEntryName("/"))
     }
 
     @Test
-    fun `rejeita travessia com ponto-ponto`() {
+    fun `rejects parent directory traversal`() {
         assertNull(RootfsPaths.sanitizeEntryName("../evil"))
         assertNull(RootfsPaths.sanitizeEntryName("a/../../evil"))
         assertNull(RootfsPaths.sanitizeEntryName("a/../b"))
     }
 
     @Test
-    fun `rejeita nomes vazios e NUL`() {
+    fun `rejects empty names and NUL`() {
         assertNull(RootfsPaths.sanitizeEntryName(""))
         assertNull(RootfsPaths.sanitizeEntryName("./"))
         assertNull(RootfsPaths.sanitizeEntryName("a/b\u0000c"))

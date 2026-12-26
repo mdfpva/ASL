@@ -1,16 +1,16 @@
 package com.mdfpva.asl.core.rootfs
 
 /**
- * Utilitários puros (sem Android) para validar caminhos vindos de arquivos tar.
+ * Pure (Android-free) utilities for validating paths from tar archives.
  */
 object RootfsPaths {
 
     /**
-     * Converte o nome de uma entrada tar num caminho relativo seguro dentro do
-     * rootfs, ou devolve null se a entrada for inválida/perigosa.
+     * Converts a tar entry name to a safe relative path inside the
+     * rootfs, or returns null if the entry is invalid or unsafe.
      *
-     * Rejeita caminhos absolutos, segmentos "..", nomes vazios e caracteres NUL.
-     * Aceita e remove prefixos "./" e barras duplicadas.
+     * Rejects absolute paths, ".." segments, empty names, and NUL characters.
+     * Accepts and removes "./" prefixes and duplicate slashes.
      */
     fun sanitizeEntryName(rawName: String): String? {
         if (rawName.isEmpty() || rawName.contains('\u0000')) return null

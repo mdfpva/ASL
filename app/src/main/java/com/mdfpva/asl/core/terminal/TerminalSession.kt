@@ -12,11 +12,11 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
- * Sessão de terminal interativa: processo (PRoot) + PTY + loop de leitura.
+ * Interactive terminal session: process (PRoot) + PTY + read loop.
  *
- * Emite [Event.Output] com texto já descodificado de UTF-8; o consumidor é
- * responsável por passar o texto pelo [TerminalEmulator] (para lidar com
- * CR/backspace/ANSI, cursor e limitar o scrollback).
+ * Emits [Event.Output] with UTF-8-decoded text. The consumer is responsible for
+ * passing it to [TerminalEmulator] (to handle CR/backspace/ANSI, the cursor,
+ * and scrollback limits).
  */
 class TerminalSession(
     private val argv: Array<String>,
@@ -88,7 +88,7 @@ class TerminalSession(
         }
     }
 
-    /** Envia texto para o processo (como se fosse escrito no teclado). */
+    /** Sends text to the process (as if typed on the keyboard). */
     fun write(data: String) {
         if (data.isEmpty()) return
         val bytes = data.toByteArray(Charsets.UTF_8)
@@ -112,10 +112,10 @@ class TerminalSession(
     }
 
     /**
-     * Termina a sessão de forma limpa: interrompe o processo em primeiro plano
-     * (Ctrl+C) e pede `exit` à shell para que o histórico (ex.: ~/.ash_history
-     * no BusyBox ash do Alpine) seja gravado; passado um pequeno intervalo
-     * fecha o PTY e envia SIGTERM ao PRoot.
+     * Shuts down the session cleanly: interrupts the foreground process
+     * (Ctrl+C) and asks the shell to `exit` so history (e.g. ~/.ash_history in
+     * Alpine's BusyBox ash) is saved; after a short delay, closes the PTY and
+     * sends SIGTERM to PRoot.
      */
     fun close() {
         val fdToClose: Int
@@ -131,7 +131,7 @@ class TerminalSession(
                 try {
                     Thread.sleep(GRACEFUL_EXIT_MS)
                 } catch (_: InterruptedException) {
-                    // continua o encerramento
+                    // Continue shutdown.
                 }
                 PtyNative.closeFd(fdToClose)
                 if (currentPid > 0) {

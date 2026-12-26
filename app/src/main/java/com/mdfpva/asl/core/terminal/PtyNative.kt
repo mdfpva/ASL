@@ -1,17 +1,16 @@
 package com.mdfpva.asl.core.terminal
 
 /**
- * Ligação JNI ao shim PTY (app/src/main/cpp/pty_shim.c → libpty_shim.so).
+ * JNI bindings for the PTY shim (app/src/main/cpp/pty_shim.c → libpty_shim.so).
  *
- * `fork`/`exec` são feitos em C: o `ProcessBuilder` do Java não consegue
- * alocar um pseudoterminal.
+ * `fork`/`exec` run in C: Java's `ProcessBuilder` cannot allocate a PTY.
  */
 object PtyNative {
     init {
         System.loadLibrary("pty_shim")
     }
 
-    /** Devolve `[pid, masterFd]`, ou `[-1, -1]` se falhar. */
+    /** Returns `[pid, masterFd]`, or `[-1, -1]` on failure. */
     external fun createSubprocess(
         argv: Array<String>,
         env: Array<String>,
@@ -20,17 +19,17 @@ object PtyNative {
         cols: Int,
     ): IntArray
 
-    /** Leitura bloqueante do master fd; devolve bytes lidos (>0), 0/-1 no fim/erro. */
+    /** Blocking read from the master fd; returns bytes read (>0), 0/-1 at EOF/on error. */
     external fun readBytes(fd: Int, buffer: ByteArray): Int
 
-    /** Escrita no master fd; devolve bytes escritos ou -1. */
+    /** Writes to the master fd; returns bytes written or -1. */
     external fun writeBytes(fd: Int, data: ByteArray, offset: Int, length: Int): Int
 
     external fun setWindowSize(fd: Int, rows: Int, cols: Int): Int
 
     external fun closeFd(fd: Int)
 
-    /** Bloqueia até o processo terminar; devolve código de saída (128+sinal se sinalizado). */
+    /** Blocks until the process exits; returns its exit code (128+signal if signaled). */
     external fun waitForPid(pid: Int): Int
 
     external fun killPid(pid: Int, signal: Int): Int

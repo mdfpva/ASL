@@ -43,9 +43,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Releases publicadas no GitHub têm de ser assinadas com uma chave
-            // persistente fornecida por variáveis de ambiente/CI secrets.
-            // F-Droid ignora esta config e assina o seu próprio APK.
+            // GitHub releases must be signed with a persistent key provided
+            // through environment variables/CI secrets.
+            // F-Droid ignores this configuration and signs its own APK.
             if (releaseSigning != null) {
                 signingConfig = releaseSigning
             }
@@ -66,9 +66,9 @@ android {
     }
 
     packaging {
-        // Necessário para que proot/loader/lib*.so sejam EXTRAÍDOS do APK para
-        // nativeLibraryDir (diretório read-only e executável). Em Android 10+
-        // ficheiros em filesDir não podem ser executados (W^X).
+        // Required to extract proot/loader/lib*.so from the APK into
+        // nativeLibraryDir (a read-only, executable directory). On Android 10+,
+        // files in filesDir cannot be executed (W^X).
         jniLibs {
             useLegacyPackaging = true
         }

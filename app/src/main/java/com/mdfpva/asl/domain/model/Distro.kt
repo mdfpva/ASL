@@ -1,16 +1,16 @@
 package com.mdfpva.asl.domain.model
 
 /**
- * Uma distribuição Linux instalável (rootfs).
+ * An installable Linux distribution (rootfs).
  *
- * @property id identificador estável (usado em caminhos e rotas)
- * @property displayName nome apresentado na UI
- * @property version versão do rootfs (também usada no marcador de instalação)
- * @property tagline descrição curta para o ecrã de escolha de distros
- * @property downloadUrl URL HTTPS do tarball do rootfs
- * @property sha256 checksum SHA256 oficial do tarball (hex minúsculo)
- * @property approxDownloadBytes tamanho aproximado do download (para a UI)
- * @property archiveFileName nome do ficheiro guardado em `downloads/`
+ * @property id stable identifier (used in paths and routes)
+ * @property displayName name shown in the UI
+ * @property version rootfs version (also used in the installation marker)
+ * @property tagline short description shown in the distro picker
+ * @property downloadUrl HTTPS URL of the rootfs tarball
+ * @property sha256 official SHA256 checksum of the tarball (lowercase hex)
+ * @property approxDownloadBytes approximate download size (for the UI)
+ * @property archiveFileName name of the file stored in `downloads/`
  */
 data class Distro(
     val id: String,
@@ -22,7 +22,7 @@ data class Distro(
     val approxDownloadBytes: Long,
     val archiveFileName: String,
 ) {
-    /** Texto auxiliar com o tamanho aproximado do download (ex.: "~35 MB", em MB decimais). */
+    /** Human-readable approximate download size (e.g. "~35 MB", decimal MB). */
     val approxDownloadLabel: String
         get() = if (approxDownloadBytes >= 1_000_000L) {
             val mb = (approxDownloadBytes + 500_000L) / 1_000_000L
@@ -34,8 +34,8 @@ data class Distro(
 }
 
 /**
- * Catálogo das distros disponíveis no Distro Store.
- * Todas as arquiteturas são arm64-v8a (a app só suporta arm64 por agora).
+ * Catalog of distributions available in the Distro Store.
+ * All entries target arm64-v8a (the app currently supports arm64 only).
  */
 object DistroCatalog {
 
@@ -72,7 +72,7 @@ object DistroCatalog {
         archiveFileName = "debian-13-trixie.tar.xz",
     )
 
-    /** Todas as distros, pela ordem apresentada no Distro Store. */
+    /** All distributions, in the order shown in the Distro Store. */
     val all: List<Distro> = listOf(alpine, ubuntu, debian)
 
     fun byId(id: String): Distro? = all.firstOrNull { it.id == id }

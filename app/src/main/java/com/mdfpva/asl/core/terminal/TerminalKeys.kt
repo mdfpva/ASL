@@ -1,6 +1,6 @@
 package com.mdfpva.asl.core.terminal
 
-/** Codificação de teclas/entrada para bytes esperados pelo PTY. */
+/** Encodes keys/input as the bytes expected by the PTY. */
 object TerminalKeys {
     enum class Direction { UP, DOWN, RIGHT, LEFT }
 
@@ -8,8 +8,8 @@ object TerminalKeys {
         text.replace("\r\n", "\r").replace('\n', '\r')
 
     /**
-     * Se [ctrlActive] estiver ativo, transforma o primeiro caractere no seu
-     * código de controlo (ex.: Ctrl+C -> 0x03, Ctrl+[ -> ESC).
+     * If [ctrlActive] is set, converts the first character to its
+     * control code (e.g. Ctrl+C -> 0x03, Ctrl+[ -> ESC).
      */
     fun encodeText(raw: String, ctrlActive: Boolean): String {
         val normalized = normalizeNewlines(raw)

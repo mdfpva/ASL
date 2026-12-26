@@ -7,7 +7,7 @@ import org.junit.Test
 class TerminalKeysTest {
 
     @Test
-    fun `ctrl mapeia letras e simbolos`() {
+    fun `ctrl maps letters and symbols`() {
         assertEquals("\u0001", TerminalKeys.ctrlChar('a'))
         assertEquals("\u0003", TerminalKeys.ctrlChar('C'))
         assertEquals("\u001a", TerminalKeys.ctrlChar('z'))
@@ -17,20 +17,20 @@ class TerminalKeysTest {
     }
 
     @Test
-    fun `encodeText aplica ctrl so quando armado`() {
+    fun `encodeText applies ctrl only when armed`() {
         assertEquals("\u0003", TerminalKeys.encodeText("c", ctrlActive = true))
         assertEquals("c", TerminalKeys.encodeText("c", ctrlActive = false))
         assertEquals("hello", TerminalKeys.encodeText("hello", ctrlActive = false))
     }
 
     @Test
-    fun `novas linhas sao normalizadas para CR`() {
+    fun `newlines are normalized to CR`() {
         assertEquals("\r", TerminalKeys.normalizeNewlines("\n"))
         assertEquals("a\rb", TerminalKeys.normalizeNewlines("a\r\nb"))
     }
 
     @Test
-    fun `setas usam CSI ou SS3 conforme o modo de aplicacao`() {
+    fun `arrows use CSI or SS3 depending on application mode`() {
         assertEquals("\u001b[A", TerminalKeys.arrow(TerminalKeys.Direction.UP, false))
         assertEquals("\u001bOD", TerminalKeys.arrow(TerminalKeys.Direction.LEFT, true))
         assertEquals("\u001b[C", TerminalKeys.arrow(TerminalKeys.Direction.RIGHT, false))

@@ -35,12 +35,12 @@ class RootfsExtractorTest {
     }
 
     @Test
-    fun `hard link em tar e extraido como copia com o mesmo conteudo`() {
+    fun `hard link in tar is extracted as a copy with the same contents`() {
         val dir = tempDir("asl-extract")
         val archive = File(dir, "rootfs.tar.gz")
-        val content = "conteudo do binario\n".toByteArray()
+        val content = "binary contents\n".toByteArray()
         val target = TarArchiveEntry("bin/tool").apply { mode = 0b111_101_101 }
-        // Flag explícita de hard link (LF_LINK) com linkName para o alvo.
+        // Explicit hard-link flag (LF_LINK) with linkName set to the target.
         val hardLink = TarArchiveEntry("bin/tool-copia", TarConstants.LF_LINK).apply {
             linkName = "bin/tool"
         }
@@ -57,7 +57,7 @@ class RootfsExtractorTest {
     }
 
     @Test
-    fun `prepareRootfs injeta compat de hard links em rootfs glibc`() {
+    fun `prepareRootfs injects hard-link compatibility into glibc rootfs`() {
         val rootfs = tempDir("asl-glibc")
         val libc = File(rootfs, "usr/lib/aarch64-linux-gnu/libc.so.6")
         libc.parentFile?.mkdirs()
@@ -79,7 +79,7 @@ class RootfsExtractorTest {
     }
 
     @Test
-    fun `prepareRootfs nao injeta compat em rootfs musl`() {
+    fun `prepareRootfs does not inject compatibility into musl rootfs`() {
         val rootfs = tempDir("asl-alpine")
         File(rootfs, "etc").mkdirs()
         File(rootfs, "bin").mkdirs()

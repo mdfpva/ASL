@@ -4,9 +4,9 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * Constrói as linhas de comando e o ambiente para invocar o PRoot embutido.
+ * Builds command lines and the environment used to invoke bundled PRoot.
  *
- * Layout esperado em `nativeLibraryDir` (extraído do APK via jniLibs):
+ * Expected layout in `nativeLibraryDir` (extracted from the APK via jniLibs):
  *   libproot.so, libtalloc.so, libandroid-shmem.so, libproot_loader.so
  */
 class ProotCommandBuilder(
@@ -18,13 +18,13 @@ class ProotCommandBuilder(
     val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
     private val tmpDir: File get() = File(filesDir, "tmp")
 
-    /** Diretório de trabalho do processo anfitrião (Android). */
+    /** Working directory for the host (Android) process. */
     fun hostWorkingDir(): File = filesDir
 
     /**
-     * Shell a usar no modo interativo: `/bin/bash` se existir no rootfs
-     * (Ubuntu/Debian, com histórico e edição de linha), caso contrário
-     * `/bin/sh` (Alpine/BusyBox, cujo `sh` já tem edição de linha).
+     * Shell to use in interactive mode: `/bin/bash` if it exists in the rootfs
+     * (Ubuntu/Debian, with history and line editing); otherwise `/bin/sh`
+     * (Alpine/BusyBox, whose `sh` already supports line editing).
      */
     fun interactiveShell(rootfsDir: File): String =
         if (entryExists(rootfsDir, "bin/bash") || entryExists(rootfsDir, "usr/bin/bash")) {
@@ -34,9 +34,9 @@ class ProotCommandBuilder(
         }
 
     /**
-     * Variáveis de ambiente extra para a sessão interativa. No bash, ativa o
-     * ficheiro de histórico e grava cada comando logo após o prompt
-     * (`history -a`), para o histórico sobreviver a fechos inesperados da app.
+     * Additional environment variables for the interactive session. For bash,
+     * enable the history file and save each command after the prompt
+     * (`history -a`) so history survives unexpected app shutdowns.
      */
     fun interactiveEnvironment(rootfsDir: File): Map<String, String> {
         val shell = interactiveShell(rootfsDir)
@@ -49,8 +49,8 @@ class ProotCommandBuilder(
                 "PROMPT_COMMAND" to "history -a",
             )
         } else {
-            // BusyBox ash grava o histórico em ~/.bash_history ao sair, para
-            // manter o mesmo ficheiro em todas as distros.
+            // BusyBox ash saves history to ~/.bash_history on exit, keeping the
+            // same file across all distributions.
             mapOf(
                 "SHELL" to shell,
                 "HISTFILE" to "/root/.bash_history",
@@ -60,20 +60,20 @@ class ProotCommandBuilder(
         }
     }
 
-    /** Shell interativo (login shell) dentro do rootfs, ligado ao PTY. */
+    /** Interactive login shell inside the rootfs, attached to the PTY. */
     fun buildInteractiveCommand(
         rootfsDir: File,
         workDir: String = DEFAULT_WORK_DIR,
     ): List<String> = baseArguments(rootfsDir, workDir) +
         listOf(interactiveShell(rootfsDir), "-l")
 
-    /** True se a entrada existir no rootfs, mesmo sendo um symlink pendente. */
+    /** True if the entry exists in the rootfs, even if it is a dangling symlink. */
     private fun entryExists(rootfsDir: File, relativePath: String): Boolean {
         val path = File(rootfsDir, relativePath).toPath()
         return Files.isRegularFile(path) || Files.isSymbolicLink(path)
     }
 
-    /** Comando não interativo: `sh -c "<shellCommand>"`. */
+    /** Non-interactive command: `sh -c "<shellCommand>"`. */
     fun buildCommand(
         rootfsDir: File,
         shellCommand: String,
@@ -81,9 +81,9 @@ class ProotCommandBuilder(
     ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-c", shellCommand)
 
     /**
-     * Bind mounts base do PRoot. `/mnt/android_storage` aponta para a pasta
-     * externa privada da app (criada se ainda não existir); o destino dentro
-     * do rootfs é criado por `RootfsExtractor.prepareRootfs`.
+     * Base PRoot bind mounts. `/mnt/android_storage` points to the app's
+     * private external-files directory (created if needed); the destination
+     * inside the rootfs is created by `RootfsExtractor.prepareRootfs`.
      */
     fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> {
         androidStorageDir.mkdirs()
@@ -100,8 +100,8 @@ class ProotCommandBuilder(
     }
 
     /**
-     * Ambiente limpo para o PRoot. O ambiente herdado da app Android (PATH do
-     * Termux, LD_PRELOAD, etc.) é deliberadamente descartado.
+     * Clean environment for PRoot. The inherited Android app environment
+     * (Termux PATH, LD_PRELOAD, etc.) is intentionally discarded.
      */
     fun buildEnvironment(extra: Map<String, String> = emptyMap()): Map<String, String> {
         tmpDir.mkdirs()

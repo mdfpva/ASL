@@ -1,7 +1,7 @@
 package com.mdfpva.asl.domain.model
 
 /**
- * Estado do ciclo de instalação de uma distro.
+ * State of a distro installation lifecycle.
  */
 sealed interface InstallState {
     data object NotInstalled : InstallState
@@ -10,7 +10,7 @@ sealed interface InstallState {
         val bytesDownloaded: Long,
         val totalBytes: Long,
     ) : InstallState {
-        /** Progresso entre 0..1, ou null se o servidor não enviou Content-Length. */
+        /** Progress from 0..1, or null if the server did not send Content-Length. */
         val progress: Float?
             get() = if (totalBytes > 0L) {
                 (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)

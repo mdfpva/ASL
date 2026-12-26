@@ -574,10 +574,10 @@ private fun SelectionHandle(
 }
 
 /**
- * Constrói apenas as linhas visíveis (janela de [viewportRows] linhas,
- * deslocada [scrollOffset] linhas para cima no histórico). Renderizar só a
- * janela evita que o layout do `Text` mude de altura e faça o ecrã saltar
- * quando o teclado abre ou há output novo.
+ * Builds only the visible lines (a window of [viewportRows] lines, shifted
+ * [scrollOffset] lines up into scrollback). Rendering only the window prevents
+ * the `Text` layout height from changing and making the screen jump when the
+ * keyboard opens or new output arrives.
  */
 private fun buildTerminalText(
     snapshot: TerminalSnapshot,
@@ -646,7 +646,7 @@ private fun buildTerminalText(
     }
 }
 
-/** Converte uma posição no ecrã do terminal em (linha absoluta, coluna). */
+/** Converts a position on the terminal screen to (absolute row, column). */
 private fun cellAtPosition(
     position: Offset,
     paddingPx: Float,
@@ -683,7 +683,7 @@ private fun cellAtPosition(
     return line to clampedCol
 }
 
-/** Célula sob [position] para estender a seleção; coluna sem limite de linha. */
+/** Cell under [position] to extend the selection; column is not row-bounded. */
 private fun selectionCellAtPosition(
     position: Offset,
     paddingPx: Float,

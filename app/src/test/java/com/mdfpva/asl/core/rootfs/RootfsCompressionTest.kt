@@ -18,7 +18,7 @@ class RootfsCompressionTest {
     private fun tarBytes(): ByteArray {
         val out = ByteArrayOutputStream()
         TarArchiveOutputStream(out).use { tar ->
-            val content = "olá rootfs\n".toByteArray(Charsets.UTF_8)
+            val content = "hello rootfs\n".toByteArray(Charsets.UTF_8)
             val entry = TarArchiveEntry("etc/alpine-release")
             entry.size = content.size.toLong()
             tar.putArchiveEntry(entry)
@@ -55,30 +55,30 @@ class RootfsCompressionTest {
     }
 
     @Test
-    fun `abre tar gz pelo magic number`() {
+    fun `opens tar gz by magic number`() {
         val file = writeTemp("rootfs.tar.gz", gzip(tarBytes()))
         val (name, content) = readFirstEntryContent(file)
         assertEquals("etc/alpine-release", name)
-        assertEquals("olá rootfs\n", content)
+        assertEquals("hello rootfs\n", content)
     }
 
     @Test
-    fun `abre tar xz pelo magic number`() {
+    fun `opens tar xz by magic number`() {
         val file = writeTemp("rootfs.tar.xz", xz(tarBytes()))
         val (name, content) = readFirstEntryContent(file)
         assertEquals("etc/alpine-release", name)
-        assertEquals("olá rootfs\n", content)
+        assertEquals("hello rootfs\n", content)
     }
 
     @Test
-    fun `deteta formato mesmo com extensao errada`() {
+    fun `detects format even when extension is incorrect`() {
         val file = writeTemp("rootfs.tar.gz", xz(tarBytes()))
         val (name, _) = readFirstEntryContent(file)
         assertEquals("etc/alpine-release", name)
     }
 
     @Test
-    fun `rejeita formato desconhecido`() {
+    fun `rejects unknown format`() {
         val file = writeTemp("rootfs.tar", tarBytes())
         assertThrows(IOException::class.java) {
             RootfsCompression.open(file).use { it.read() }

@@ -11,13 +11,13 @@ class TerminalEmulatorTest {
     private val esc = "\u001b"
 
     @Test
-    fun `texto simples e novas linhas`() {
+    fun `plain text and newlines`() {
         val emulator = TerminalEmulator(5, 20)
         assertEquals("hello\nworld", emulator.feed("hello\nworld").plainText())
     }
 
     @Test
-    fun `retorno de carro sobrescreve a linha`() {
+    fun `carriage return overwrites the line`() {
         val emulator = TerminalEmulator(5, 20)
         val snapshot = emulator.feed("10%\r50%\r100%\n")
         assertEquals("100%", snapshot.plainText())
@@ -26,19 +26,19 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `backspace recua o cursor`() {
+    fun `backspace moves the cursor backward`() {
         val emulator = TerminalEmulator(5, 20)
         assertEquals("aXc", emulator.feed("abc\b\bX").plainText())
     }
 
     @Test
-    fun `tabulacoes avancam ate ao proximo tab stop`() {
+    fun `tabs advance to the next tab stop`() {
         val emulator = TerminalEmulator(5, 20)
         assertEquals("a       b", emulator.feed("a\tb").plainText())
     }
 
     @Test
-    fun `cores SGR 16 256 e truecolor ficam nas celulas`() {
+    fun `SGR 16 256 and truecolor values are stored in cells`() {
         val emulator = TerminalEmulator(3, 40)
         val snapshot = emulator.feed(
             "${esc}[31mA${esc}[38;5;196mB${esc}[38;2;1;2;3mC${esc}[0mD",
@@ -52,7 +52,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `atributos bold sublinhado italico e inverso`() {
+    fun `bold underline italic and reverse attributes`() {
         val emulator = TerminalEmulator(3, 20)
         val snapshot = emulator.feed("${esc}[1;3;4;7mX${esc}[0m")
         val cell = snapshot.screen[0][0]
@@ -64,7 +64,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `sequencia ANSI dividida entre chunks`() {
+    fun `ANSI sequence split across chunks`() {
         val emulator = TerminalEmulator(3, 20)
         emulator.feed("abc${esc}[")
         val snapshot = emulator.feed("31mok${esc}[0m")
@@ -73,13 +73,13 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `remove sequencia OSC de titulo`() {
+    fun `removes OSC title sequence`() {
         val emulator = TerminalEmulator(3, 20)
-        assertEquals("prompt", emulator.feed("${esc}]0;titulo\u0007prompt").plainText())
+        assertEquals("prompt", emulator.feed("${esc}]0;title\u0007prompt").plainText())
     }
 
     @Test
-    fun `posicionamento absoluto e relativo do cursor`() {
+    fun `absolute and relative cursor positioning`() {
         val emulator = TerminalEmulator(5, 20)
         emulator.feed("hello${esc}[2;3HX")
         assertEquals("hello\n  X", emulator.snapshot().plainText())
@@ -89,21 +89,21 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `K apaga do cursor para o fim da linha`() {
+    fun `K erases from the cursor to the end of the line`() {
         val emulator = TerminalEmulator(3, 20)
         val snapshot = emulator.feed("abcdef\r${esc}[3C${esc}[K")
         assertEquals("abc", snapshot.plainText())
     }
 
     @Test
-    fun `J com 2 limpa o ecra e H repoe o cursor`() {
+    fun `J with 2 clears the screen and H restores the cursor`() {
         val emulator = TerminalEmulator(3, 20)
         val snapshot = emulator.feed("linha1\nlinha2${esc}[2J${esc}[Hnovo")
         assertEquals("novo", snapshot.plainText())
     }
 
     @Test
-    fun `scrollback guarda linhas que saem do ecra`() {
+    fun `scrollback stores lines that leave the screen`() {
         val emulator = TerminalEmulator(3, 10, maxScrollback = 10)
         val snapshot = emulator.feed("1\r\n2\r\n3\r\n4\r\n5")
         assertEquals("1\n2\n3\n4\n5", snapshot.plainText())
@@ -112,7 +112,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `scrollback respeita o limite maximo`() {
+    fun `scrollback respects the maximum limit`() {
         val emulator = TerminalEmulator(2, 10, maxScrollback = 2)
         val snapshot = emulator.feed("1\r\n2\r\n3\r\n4\r\n5")
         assertEquals(2, snapshot.history.size)
@@ -120,7 +120,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `ecra alternativo guarda e restaura o conteudo principal`() {
+    fun `alternate screen saves and restores the main content`() {
         val emulator = TerminalEmulator(4, 20)
         emulator.feed("shell$")
         val alt = emulator.feed("${esc}[?1049h${esc}[2J${esc}[HALT")
@@ -135,7 +135,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `modo de teclas de aplicacao e cursor invisivel`() {
+    fun `application key mode and invisible cursor`() {
         val emulator = TerminalEmulator(3, 20)
         val snapshot = emulator.feed("${esc}[?1h${esc}[?25l")
         assertTrue(snapshot.appCursorKeys)
@@ -146,7 +146,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `edicao de caracteres inserir apagar e limpar`() {
+    fun `character editing inserts deletes and erases`() {
         val emulator = TerminalEmulator(3, 20)
         emulator.feed("abcdef${esc}[1;3H${esc}[2@")
         assertEquals("ab  cdef", emulator.snapshot().plainText())
@@ -157,7 +157,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `resize preserva conteudo e redimensiona a grelha`() {
+    fun `resize preserves content and resizes the grid`() {
         val emulator = TerminalEmulator(4, 10)
         emulator.feed("abc")
         emulator.resize(6, 20)
@@ -170,16 +170,16 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `reset ESC c limpa o ecra`() {
+    fun `ESC c reset clears the screen`() {
         val emulator = TerminalEmulator(3, 20)
-        emulator.feed("linha")
+        emulator.feed("line")
         emulator.feed("${esc}c")
         assertEquals("", emulator.snapshot().plainText())
         assertEquals("ok", emulator.feed("ok").plainText())
     }
 
     @Test
-    fun `regiao de scroll nao mexe nas linhas exteriores`() {
+    fun `scroll region does not affect the lines outside it`() {
         val emulator = TerminalEmulator(4, 10)
         emulator.feed("top${esc}[2;3r${esc}[3;1H\nX")
         val rows = emulator.snapshot().screen.map { row ->
@@ -192,7 +192,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `resize para menos preserva cursor e linhas de topo no historico`() {
+    fun `shrinking resize preserves cursor and moves top rows to scrollback`() {
         val emulator = TerminalEmulator(6, 20)
         emulator.feed("L0\r\nL1\r\nL2\r\nL3\r\nL4\r\nL5")
         emulator.resize(3, 20)
@@ -205,7 +205,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `abrir e fechar teclado restaura o ecra`() {
+    fun `opening and closing the keyboard restores the screen`() {
         val emulator = TerminalEmulator(6, 20)
         emulator.feed("L0\r\nL1\r\nL2\r\nL3\r\nL4\r\nL5")
         emulator.resize(3, 20)
@@ -217,7 +217,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `resize no ecra alternativo mantem cursor visivel`() {
+    fun `resize on alternate screen keeps the cursor visible`() {
         val emulator = TerminalEmulator(6, 20)
         emulator.feed("${esc}[?1049h${esc}[6;1HX")
         assertEquals(5, emulator.snapshot().cursorRow)
@@ -229,7 +229,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `resize de colunas faz reflow e preserva o conteudo`() {
+    fun `column resize reflows and preserves content`() {
         val emulator = TerminalEmulator(4, 10)
         emulator.feed("abcdefghijklm")
         emulator.resize(4, 5)
@@ -246,7 +246,7 @@ class TerminalEmulatorTest {
     }
 
     @Test
-    fun `reflow de colunas mantem historico ligado por soft wrap`() {
+    fun `column reflow keeps soft-wrapped history lines connected`() {
         val emulator = TerminalEmulator(2, 10)
         emulator.feed("0123456789AB")
         emulator.resize(2, 5)

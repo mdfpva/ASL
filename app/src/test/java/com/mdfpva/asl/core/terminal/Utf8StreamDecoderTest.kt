@@ -6,17 +6,17 @@ import org.junit.Test
 class Utf8StreamDecoderTest {
 
     @Test
-    fun `caractere multibyte dividido em dois reads`() {
+    fun `multibyte character split across two reads`() {
         val decoder = Utf8StreamDecoder()
-        val bytes = "olá".toByteArray(Charsets.UTF_8) // 6 bytes: 'á' ocupa 2
-        val first = decoder.decode(bytes, 0, 3)
-        val second = decoder.decode(bytes, 3, bytes.size - 3)
-        assertEquals("ol", first)
-        assertEquals("á", second)
+        val bytes = "hello€".toByteArray(Charsets.UTF_8) // 8 bytes: '€' uses 3
+        val first = decoder.decode(bytes, 0, 6)
+        val second = decoder.decode(bytes, 6, bytes.size - 6)
+        assertEquals("hello", first)
+        assertEquals("€", second)
     }
 
     @Test
-    fun `emoji de 4 bytes dividido ao meio`() {
+    fun `four-byte emoji split across reads`() {
         val decoder = Utf8StreamDecoder()
         val bytes = "a\uD83D\uDE00b".toByteArray(Charsets.UTF_8)
         var result = ""
@@ -27,7 +27,7 @@ class Utf8StreamDecoderTest {
     }
 
     @Test
-    fun `ascii simples`() {
+    fun `plain ASCII`() {
         val decoder = Utf8StreamDecoder()
         val bytes = "alpine:~# ".toByteArray(Charsets.UTF_8)
         assertEquals("alpine:~# ", decoder.decode(bytes, 0, bytes.size))

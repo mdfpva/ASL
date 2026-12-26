@@ -9,8 +9,8 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
- * Abre o tarball de um rootfs e devolve o stream já descomprimido.
- * O formato é detectado pelos "magic bytes" (independente da extensão):
+ * Opens a rootfs tarball and returns a decompressed stream.
+ * The format is detected from the magic bytes, regardless of the extension:
  *   - gzip: `1f 8b`
  *   - xz:   `fd 37 7a 58 5a 00`
  */
@@ -22,8 +22,8 @@ object RootfsCompression {
     fun open(archive: File): InputStream = open(FileInputStream(archive))
 
     /**
-     * Envolve [input] num stream descomprimido. O stream devolvido é o dono do
-     * [input] (fechá-lo fecha também o stream original).
+     * Wraps [input] in a decompressed stream. The returned stream owns [input]
+     * (closing it also closes the original stream).
      */
     fun open(input: InputStream): InputStream {
         val buffered = BufferedInputStream(input, BUFFER_SIZE)

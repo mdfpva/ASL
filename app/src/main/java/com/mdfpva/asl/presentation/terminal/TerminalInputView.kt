@@ -14,12 +14,12 @@ import android.widget.EditText
 import com.mdfpva.asl.core.terminal.TerminalKeys
 
 /**
- * Campo invisível que capta o teclado (soft e hardware) e envia cada tecla
- * diretamente ao PTY, sem manter texto nem composição visível.
+ * Invisible field that captures soft and hardware keyboard input and sends
+ * each key directly to the PTY without retaining visible text or composition.
  *
- * O `InputConnection` próprio trata `commitText`/`setComposingText` (com
- * sugestões do teclado) enviando apenas o delta já escrito, `deleteSurroundingText`
- * como backspaces e `sendKeyEvent` para Enter/Esc/setas/Delete.
+ * The custom `InputConnection` handles `commitText`/`setComposingText` (with
+ * keyboard suggestions) by sending only the newly committed delta, handles `deleteSurroundingText`
+ * as backspaces and `sendKeyEvent` for Enter/Esc/arrows/Delete.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class TerminalInputView(context: Context) : EditText(context) {
@@ -39,8 +39,8 @@ class TerminalInputView(context: Context) : EditText(context) {
         isFocusableInTouchMode = true
         setShowSoftInputOnFocus(true)
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        // VISIBLE_PASSWORD + NO_SUGGESTIONS desliga sugestões, autocorreção e
-        // espaço automático depois da pontuação no Gboard, mantendo o teclado.
+        // VISIBLE_PASSWORD + NO_SUGGESTIONS disables suggestions, autocorrect,
+        // and automatic spaces after punctuation in Gboard while keeping the keyboard.
         inputType = TERMINAL_INPUT_TYPE
         imeOptions = TERMINAL_IME_OPTIONS
         setText("")
@@ -69,7 +69,7 @@ class TerminalInputView(context: Context) : EditText(context) {
         if (text.isNotEmpty()) onInput(text)
     }
 
-    /** Converte uma tecla física/IME em bytes para o terminal; null se não tratar. */
+    /** Converts a physical/IME key to terminal bytes; null if not handled. */
     fun handleHardwareKey(event: KeyEvent): String? {
         val ctrl = event.isCtrlPressed
         val shift = event.isShiftPressed
@@ -224,7 +224,7 @@ class TerminalInputView(context: Context) : EditText(context) {
             super.closeConnection()
         }
 
-        /** Envia o que mudou entre o texto de composição anterior e o novo. */
+        /** Sends the delta between the previous and new composing text. */
         private fun transition(previous: String, next: String): String {
             if (previous == next) return ""
             val common = commonPrefixLength(previous, next)

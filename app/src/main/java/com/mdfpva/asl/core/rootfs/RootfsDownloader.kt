@@ -13,8 +13,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Download HTTP(S) de um ficheiro para disco, emitindo progresso.
- * Suporta cancelamento por corrotina e timeouts de ligação/leitura.
+ * Downloads an HTTP(S) file to disk and emits progress.
+ * Supports coroutine cancellation and connect/read timeouts.
  */
 class RootfsDownloader {
 

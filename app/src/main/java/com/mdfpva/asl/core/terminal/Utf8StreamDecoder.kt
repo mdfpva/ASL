@@ -1,8 +1,8 @@
 package com.mdfpva.asl.core.terminal
 
 /**
- * Decodifica UTF-8 em streaming, guardando bytes incompletos entre leituras
- * (um caractere multibyte pode ser dividido em dois reads do PTY).
+ * Decodes UTF-8 as a stream, retaining incomplete bytes between reads
+ * (a multibyte character may be split across two PTY reads).
  */
 internal class Utf8StreamDecoder {
     private var pending: ByteArray = ByteArray(0)

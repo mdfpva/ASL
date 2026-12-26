@@ -53,8 +53,8 @@ class TerminalViewModel(
 
     private fun startSession() {
         viewModelScope.launch {
-            // Aplica a preparação atual (DNS, permissões, compat glibc) também
-            // a rootfs instalados por versões anteriores da app.
+            // Apply the current setup (DNS, permissions, glibc compatibility)
+            // to rootfs installed by earlier app versions as well.
             val prepareResult = withContext(Dispatchers.IO) {
                 container.distroRepository.ensurePrepared(distro)
             }
@@ -132,7 +132,7 @@ class TerminalViewModel(
         }
     }
 
-    /** Envia texto tal como foi escrito (sem Enter). */
+    /** Sends text exactly as typed (without Enter). */
     fun sendInput(text: String) {
         session?.write(text)
     }

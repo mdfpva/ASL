@@ -23,7 +23,7 @@ class FileDistroRepositoryTest {
         val rootfs = repo.rootfsDir(distro)
         File(rootfs, "bin").mkdirs()
         File(rootfs, "bin/busybox").writeText("busybox")
-        // Symlink absoluto pendente, independentemente dos ficheiros do host.
+        // Absolute dangling symlink, independent of host files.
         val hostTarget = File(baseDir, "missing-host-busybox").absoluteFile
         Files.createSymbolicLink(File(rootfs, "bin/sh").toPath(), hostTarget.toPath())
         File(rootfs, "etc").mkdirs()
@@ -34,41 +34,41 @@ class FileDistroRepositoryTest {
     }
 
     @Test
-    fun `nao instalado quando nao existe marcador`() {
+    fun `not installed when marker does not exist`() {
         assertFalse(repo.isInstalled(DistroCatalog.alpine))
         assertFalse(repo.isInstalled(DistroCatalog.ubuntu))
     }
 
     @Test
-    fun `instalado com marcador e shell mesmo com symlink pendente`() {
+    fun `installed with marker and shell even with a dangling symlink`() {
         val rootfs = createInstalledTree()
-        // Confirma que o symlink /bin/sh não resolve no host (regressão do bug).
+        // Confirm that the /bin/sh symlink does not resolve on the host (regression test).
         assertFalse(File(rootfs, "bin/sh").exists())
         assertTrue(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
-    fun `nao instalado se versao no marcador for diferente`() {
+    fun `not installed if marker version differs`() {
         createInstalledTree(version = "3.24.0")
         assertFalse(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
-    fun `nao instalado sem bin-sh`() {
+    fun `not installed without bin-sh`() {
         val rootfs = createInstalledTree()
         File(rootfs, "bin/sh").delete()
         assertFalse(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
-    fun `nao instalado sem etc-os-release`() {
+    fun `not installed without etc-os-release`() {
         val rootfs = createInstalledTree()
         File(rootfs, "etc/os-release").delete()
         assertFalse(repo.isInstalled(DistroCatalog.alpine))
     }
 
     @Test
-    fun `installedIds lista distros com marcador`() {
+    fun `installedIds lists distros with a marker`() {
         assertTrue(repo.installedIds().isEmpty())
 
         createInstalledTree(DistroCatalog.alpine)
@@ -81,7 +81,7 @@ class FileDistroRepositoryTest {
     }
 
     @Test
-    fun `ensurePrepared aplica compat glibc a rootfs instalado anteriormente`() = runBlocking {
+    fun `ensurePrepared applies glibc compatibility to a previously installed rootfs`() = runBlocking {
         val compat = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
         val compatRepo = FileDistroRepository(baseDir, glibcCompatLibrary = { compat })
         val rootfs = createInstalledTree(DistroCatalog.ubuntu)
@@ -100,7 +100,7 @@ class FileDistroRepositoryTest {
     }
 
     @Test
-    fun `ensurePrepared ignora distro nao instalada`() = runBlocking {
+    fun `ensurePrepared ignores an uninstalled distro`() = runBlocking {
         val result = repo.ensurePrepared(DistroCatalog.debian)
         assertTrue(result.isSuccess)
         assertFalse(repo.rootfsDir(DistroCatalog.debian).exists())

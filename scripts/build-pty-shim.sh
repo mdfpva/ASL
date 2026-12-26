@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Compila o shim PTY (JNI) para arm64-v8a usando o clang do Termux.
-# Uso: scripts/build-pty-shim.sh   (correr na raiz do projeto)
+# Build the PTY JNI shim for arm64-v8a using Termux clang.
+# Usage: scripts/build-pty-shim.sh (run from the project root)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

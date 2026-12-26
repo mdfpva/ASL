@@ -2,7 +2,7 @@ package com.mdfpva.asl.core.terminal
 
 import java.util.ArrayDeque
 
-/** Célula do ecrã do terminal. Cores em ARGB; `null` = cor por omissão. */
+/** Terminal screen cell. Colors are ARGB; `null` means the default color. */
 data class TerminalCell(
     val ch: Char = ' ',
     val fg: Int? = null,
@@ -27,9 +27,9 @@ data class TerminalCell(
 }
 
 /**
- * Fotografia imutável do estado do terminal para renderização na UI.
- * [history] contém as linhas em scrollback (ecrã principal); [screen] as
- * linhas visíveis atuais.
+ * Immutable snapshot of terminal state for UI rendering.
+ * [history] contains scrollback lines (main screen); [screen] contains the
+ * currently visible lines.
  */
 data class TerminalSnapshot(
     val history: List<List<TerminalCell>>,
@@ -40,7 +40,7 @@ data class TerminalSnapshot(
     val appCursorKeys: Boolean,
     val altScreen: Boolean,
 ) {
-    /** Texto simples (sem estilos) para testes/diagnóstico. */
+    /** Plain text (without styles) for tests/diagnostics. */
     fun plainText(): String {
         val lines = (if (altScreen) emptyList() else history) + screen
         val text = lines.map { line ->
@@ -52,17 +52,17 @@ data class TerminalSnapshot(
     }
 }
 
-/** Linha em scrollback, com indicação se continua na linha seguinte (soft wrap). */
+/** Scrollback line with an indicator for whether it continues on the next line (soft wrap). */
 private data class HistoryLine(
     val cells: List<TerminalCell>,
     val wrapped: Boolean,
 )
 
 /**
- * Emulador de terminal VT100/xterm minimalista mas funcional:
- * grelha com cursor, scrollback, ecrã alternativo (`?1049h/l`), regiões de
- * scroll, edição de linha/ecrã e SGR (cores 16/256/truecolor, bold, sublinhado,
- * itálico, inverso). Suficiente para shell, `apt`, `nano`, `vim`, `htop`.
+ * Minimal but functional VT100/xterm terminal emulator:
+ * cursor grid, scrollback, alternate screen (`?1049h/l`), scroll regions,
+ * line/screen editing, and SGR (16/256/truecolor, bold, underline, italic,
+ * reverse video). Sufficient for a shell, `apt`, `nano`, `vim`, and `htop`.
  */
 class TerminalEmulator(
     initialRows: Int = 24,
@@ -101,7 +101,7 @@ class TerminalEmulator(
     private var altReturnRow = 0
     private var altReturnCol = 0
 
-    // Estado SGR corrente.
+    // Current SGR state.
     private var currentFg: Int? = null
     private var currentBg: Int? = null
     private var currentFlags = 0
@@ -188,13 +188,12 @@ class TerminalEmulator(
     }
 
     /**
-     * Reflow do ecrã principal (histórico + grelha) para [newCols] colunas.
-     * As linhas com soft wrap são reunidas e voltam a ser divididas na nova
-     * largura; linhas terminadas por newline mantêm-se separadas. A grelha
-     * fica com [targetRows] linhas e o cursor ([cursorAbsRow] em
-     * histórico+grelha, [cursorCol]) visível.
+     * Reflows the main screen (scrollback + grid) to [newCols] columns.
+     * Soft-wrapped lines are joined and split again at the new width; lines
+     * ending in a newline remain separate. The grid has [targetRows] lines and
+     * the cursor ([cursorAbsRow] in scrollback + grid, [cursorCol]) remains visible.
      *
-     * @return (linha do cursor na nova grelha, coluna do cursor)
+     * @return (cursor row in the new grid, cursor column)
      */
     private fun reflowMain(
         newCols: Int,
@@ -293,10 +292,10 @@ class TerminalEmulator(
     }
 
     /**
-     * Redimensiona o ecrã principal ativo preservando a linha do cursor:
-     * ao encolher (ex.: teclado aberto) as linhas de topo passam para o
-     * scrollback em vez de se perderem as linhas de baixo; ao crescer são
-     * recuperadas do scrollback, mantendo o cursor na mesma posição relativa.
+     * Resizes the active main screen while preserving the cursor line:
+     * when shrinking (e.g. the keyboard opens), top lines move to scrollback
+     * instead of losing the bottom lines; when growing, lines are restored from
+     * scrollback while keeping the cursor at the same relative position.
      */
     private fun resizeMainForeground(r: Int, c: Int, oldRows: Int, delta: Int): Int {
         var cursor = cursorRow
@@ -696,7 +695,7 @@ class TerminalEmulator(
                 setColor(isFg, PALETTE[index.coerceIn(0, 255)])
             }
             2 -> {
-                // 38:2[:espaço de cor]:r:g:b
+                // 38:2[:color space]:r:g:b
                 val offset = if (bits.size >= 6) 3 else 2
                 val r = bits.getOrNull(offset)?.toIntOrNull() ?: 0
                 val g = bits.getOrNull(offset + 1)?.toIntOrNull() ?: 0

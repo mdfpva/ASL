@@ -14,7 +14,7 @@ class ProotCommandBuilderTest {
     private val builder = ProotCommandBuilder(filesDir, nativeDir)
 
     @Test
-    fun `comando interativo usa PRoot embutido e shell sh`() {
+    fun `interactive command uses bundled PRoot and sh shell`() {
         val cmd = builder.buildInteractiveCommand(rootfs)
 
         assertEquals(File(nativeDir, "libproot.so").absolutePath, cmd.first())
@@ -28,18 +28,18 @@ class ProotCommandBuilderTest {
     }
 
     @Test
-    fun `monta armazenamento android em mnt android_storage`() {
+    fun `mounts Android storage at mnt android_storage`() {
         val cmd = builder.buildInteractiveCommand(rootfs)
         val storage = File(filesDir, "android_storage")
         val mount = "${storage.absolutePath}:/mnt/android_storage"
         val index = cmd.indexOf(mount)
-        assertTrue("bind mount em falta: $cmd", index > 0)
+        assertTrue("Missing bind mount: $cmd", index > 0)
         assertEquals("-b", cmd[index - 1])
         assertTrue(storage.isDirectory)
     }
 
     @Test
-    fun `bind mount usa pasta externa personalizada`() {
+    fun `bind mount uses a custom external directory`() {
         val storage = File(filesDir, "external_files")
         val custom = ProotCommandBuilder(filesDir, nativeDir, storage)
         val cmd = custom.buildCommand(rootfs, "ls -la /mnt/android_storage")
@@ -51,13 +51,13 @@ class ProotCommandBuilderTest {
     }
 
     @Test
-    fun `comando nao interativo usa sh menos c`() {
+    fun `non-interactive command uses sh with c option`() {
         val cmd = builder.buildCommand(rootfs, "cat /etc/alpine-release")
         assertEquals(listOf("/bin/sh", "-c", "cat /etc/alpine-release"), cmd.takeLast(3))
     }
 
     @Test
-    fun `ambiente limpo tem as variaveis necessarias`() {
+    fun `clean environment has the required variables`() {
         val env = builder.buildEnvironment()
 
         assertEquals("/root", env["HOME"])
@@ -72,7 +72,7 @@ class ProotCommandBuilderTest {
     }
 
     @Test
-    fun `comando interativo prefere bash quando existe no rootfs`() {
+    fun `interactive command prefers bash when it exists in the rootfs`() {
         val ubuntu = File(filesDir, "distros/ubuntu")
         File(ubuntu, "bin").mkdirs()
         File(ubuntu, "bin/bash").writeText("")
@@ -86,7 +86,7 @@ class ProotCommandBuilderTest {
     }
 
     @Test
-    fun `comando interativo usa sh quando nao ha bash`() {
+    fun `interactive command uses sh when bash is unavailable`() {
         val alpine = File(filesDir, "distros/alpine")
         File(alpine, "bin").mkdirs()
         File(alpine, "bin/busybox").writeText("")

@@ -17,23 +17,23 @@ import java.io.IOException
 import java.nio.file.Files
 
 /**
- * Extrai um rootfs `.tar.gz` ou `.tar.xz` (Alpine/Ubuntu/Debian) para um
- * diretório da app.
+ * Extracts an Alpine/Ubuntu/Debian `.tar.gz` or `.tar.xz` rootfs into an app
+ * directory.
  *
- * - Valida todos os caminhos (sem `..`, sem absolutos, sem escrita através de
- *   symlinks já extraídos).
- * - Recria symlinks com `Os.symlink` (preserva links absolutos como
- *   `/bin/sh -> /bin/busybox`, que passam a resolver dentro do rootfs).
- * - Preserva as permissões POSIX (executável para o BusyBox e afins).
- * - Emite progresso (0..1) baseado nos bytes comprimidos já lidos.
+ * - Validates all paths (no `..`, absolute paths, or writes through extracted
+ *   symlinks).
+ * - Recreates symlinks with `Os.symlink` (preserves absolute links such as
+ *   `/bin/sh -> /bin/busybox`, which resolve inside the rootfs).
+ * - Preserves POSIX permissions (including executable bits for BusyBox).
+ * - Emits progress (0..1) based on compressed bytes read.
  */
 class RootfsExtractor(
     /**
-     * Libraria de compatibilidade (LD_PRELOAD via `/etc/ld.so.preload`) para
-     * distros glibc. O Android recusa hard links em dados de apps (EACCES), o
-     * que parte o `dpkg`/`apt` (`/var/lib/dpkg/status-old`) e ferramentas como
-     * `ln`/`git`; a libraria substitui `link()` por uma cópia quando o kernel
-     * recusa. É carregada apenas dentro de rootfs glibc (nunca no Alpine/musl).
+     * Compatibility library (LD_PRELOAD via `/etc/ld.so.preload`) for glibc
+     * distros. Android rejects hard links in app data (EACCES), which breaks
+     * `dpkg`/`apt` (`/var/lib/dpkg/status-old`) and tools such as `ln`/`git`.
+     * The library replaces `link()` with a copy when the kernel rejects it.
+     * It is loaded only inside glibc rootfs files (never Alpine/musl).
      */
     private val compatLibrary: (() -> ByteArray)? = null,
 ) {
@@ -47,9 +47,9 @@ class RootfsExtractor(
         }
         val root = targetDir.canonicalFile
         val archiveLength = archive.length().coerceAtLeast(1L)
-        // Alguns rootfs (ex.: Debian do proot-distro) vêm dentro de um único
-        // diretório de topo ("debian-trixie-aarch64/..."); nesse caso removemos
-        // esse prefixo para o rootfs ficar na raiz de `targetDir`.
+        // Some rootfs archives (e.g. Debian from proot-distro) contain a single
+        // top-level directory ("debian-trixie-aarch64/..."). Strip that prefix
+        // so the rootfs contents end up at the root of `targetDir`.
         val stripPrefix = detectSingleRootDir(archive)
         val counting = CountingInputStream(FileInputStream(archive))
         RootfsCompression.open(counting).use { decompressed ->
@@ -82,9 +82,9 @@ class RootfsExtractor(
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Deteta se todas as entradas do tar vivem dentro de um único diretório de
-     * topo (com uma entrada de diretório explícita para ele). Devolve o nome
-     * desse diretório ou null se o rootfs já estiver na raiz do arquivo.
+     * Detects whether all tar entries are inside a single top-level directory
+     * (with an explicit directory entry for it). Returns that directory's name,
+     * or null if the rootfs is already at the archive root.
      */
     private fun detectSingleRootDir(archive: File): String? {
         var common: String? = null
@@ -112,8 +112,8 @@ class RootfsExtractor(
     }
 
     /**
-     * Cria a estrutura mínima esperada pelo PRoot e configura DNS/hosts.
-     * Deve ser chamado depois de [extract] ter terminado com sucesso.
+     * Creates the minimum structure expected by PRoot and configures DNS/hosts.
+     * Call this after [extract] completes successfully.
      */
     fun prepareRootfs(rootfsDir: File) {
         chmod(rootfsDir, 0b111_101_101)
@@ -126,18 +126,18 @@ class RootfsExtractor(
                 }
                 chmod(dir, 0b111_101_101)
             }
-        // /tmp escrevível por todos (sticky, como num Linux normal).
+        // /tmp writable by everyone (sticky, as on a typical Linux system).
         chmod(File(rootfsDir, "tmp"), 0b1_111_111_111)
-        // Atalho ~/storage -> /mnt/android_storage (bind mount feito pelo PRoot).
+        // Shortcut ~/storage -> /mnt/android_storage (bind mount created by PRoot).
         val storageLink = File(rootfsDir, "root/storage").toPath()
         if (!Files.exists(storageLink) && !Files.isSymbolicLink(storageLink)) {
             try {
                 Os.symlink("/mnt/android_storage", storageLink.toString())
             } catch (_: Exception) {
-                // Sem symlink: /mnt/android_storage continua acessível diretamente.
+                // Without the symlink, /mnt/android_storage remains directly accessible.
             }
         }
-        // DNS público no MVP (o Android não expõe /etc/resolv.conf à app).
+        // Public DNS for the MVP (Android does not expose /etc/resolv.conf to the app).
         writeConfigFile(
             File(rootfsDir, "etc/resolv.conf"),
             "nameserver 1.1.1.1\nnameserver 8.8.8.8\n",
@@ -150,9 +150,9 @@ class RootfsExtractor(
     }
 
     /**
-     * Em rootfs glibc (Ubuntu/Debian), instala a libraria de compatibilidade de
-     * hard links e regista-a em `/etc/ld.so.preload`. Sem isto o `apt`/`dpkg`
-     * falha ao criar backups como `/var/lib/dpkg/status-old`.
+     * In glibc rootfs files (Ubuntu/Debian), installs the hard-link
+     * compatibility library and registers it in `/etc/ld.so.preload`. Without
+     * it, `apt`/`dpkg` fail to create backups such as `/var/lib/dpkg/status-old`.
      */
     private fun installGlibcCompat(rootfsDir: File) {
         if (!isGlibcRootfs(rootfsDir)) return
@@ -190,9 +190,9 @@ class RootfsExtractor(
     }
 
     /**
-     * Escreve um ficheiro de configuração do rootfs. Se existir um symlink (ex.:
-     * `/etc/resolv.conf -> /run/...` em algumas distros), o link é removido para
-     * não seguirmos um caminho absoluto fora do rootfs no sistema anfitrião.
+     * Writes a rootfs configuration file. If a symlink exists (e.g.
+     * `/etc/resolv.conf -> /run/...` in some distros), remove it to avoid
+     * following an absolute path outside the rootfs on the host system.
      */
     private fun writeConfigFile(file: File, content: String) {
         file.parentFile?.mkdirs()
@@ -206,7 +206,7 @@ class RootfsExtractor(
         try {
             file.writeText(content)
         } catch (_: IOException) {
-            // Symlink pendente ou permissões estranhas: remove e cria de novo.
+            // Dangling symlink or unusual permissions: remove and recreate.
             file.delete()
             file.writeText(content)
         }
@@ -266,9 +266,9 @@ class RootfsExtractor(
                     try {
                         Os.link(existing.absolutePath, dest.absolutePath)
                     } catch (_: Exception) {
-                        // Em Android (SELinux/f2fs) hard links em dados de apps
-                        // falham com EACCES/EPERM; copiamos o conteúdo mantendo o
-                        // modo para o rootfs continuar funcional.
+                        // On Android (SELinux/f2fs), hard links in app data can
+                        // fail with EACCES/EPERM. Copy the contents and preserve
+                        // the mode so the rootfs remains functional.
                         copyHardLinkFallback(existing, dest)
                     }
                 }
@@ -281,14 +281,14 @@ class RootfsExtractor(
                 chmod(dest, defaultMode(entry.mode, 0b110_100_100))
             }
 
-            // Dispositivos, FIFOs, etc. não são suportados sem root: ignorar.
+            // Devices, FIFOs, etc. are unsupported without root; skip them.
             else -> Unit
         }
     }
 
     /**
-     * Garante que nenhum diretório pai é um symlink (evita que uma entrada
-     * posterior escreva fora do rootfs através de um link criado antes).
+     * Ensures no parent directory is a symlink (so a later entry cannot write
+     * outside the rootfs through a link created earlier).
      */
     private fun ensureSafeParentDirs(root: File, relativePath: String) {
         val parts = relativePath.split('/')
@@ -352,7 +352,7 @@ class RootfsExtractor(
         try {
             Os.chmod(file.absolutePath, mode)
         } catch (_: Exception) {
-            // Permissões são "nice to have"; a app é dona dos ficheiros.
+            // Permissions are "nice to have"; the app owns these files.
         }
     }
 
