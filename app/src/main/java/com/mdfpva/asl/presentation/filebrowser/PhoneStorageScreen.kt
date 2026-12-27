@@ -31,9 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mdfpva.asl.data.repository.PhoneStorageEntry
 import com.mdfpva.asl.data.repository.ExplorerClipboard
 import com.mdfpva.asl.domain.model.Distro
@@ -61,10 +66,21 @@ fun PhoneStorageScreen(
     onCut: (PhoneStorageEntry) -> Unit,
     onPaste: () -> Unit,
     onOpenWith: (PhoneStorageEntry) -> Unit,
+    onRefreshPreview: () -> Unit,
     installedDistros: List<Distro>,
     onLinkFolder: (PhoneStorageEntry, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnRefreshPreview by rememberUpdatedState(onRefreshPreview)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) currentOnRefreshPreview()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<PhoneStorageEntry?>(null) }
     var deleteTarget by remember { mutableStateOf<PhoneStorageEntry?>(null) }

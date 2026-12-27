@@ -195,6 +195,7 @@ fun AslApp(
                     }
                 },
                 onOpenEntry = fileBrowserViewModel::openEntry,
+                onRefreshPreview = fileBrowserViewModel::refreshPreview,
                 onOpenWith = { entry ->
                     val root = container.distroRepository.rootfsDir(distro).canonicalFile
                     val target = java.io.File(root, entry.relativePath).canonicalFile
@@ -269,6 +270,7 @@ fun AslApp(
                         }
                     },
                     onOpenEntry = phoneViewModel::openEntry,
+                    onRefreshPreview = phoneViewModel::refreshPreview,
                     onOpenWith = { entry ->
                         val fileUri = Uri.parse(entry.uri)
                         val safeUri = if (fileUri.scheme == "file") {

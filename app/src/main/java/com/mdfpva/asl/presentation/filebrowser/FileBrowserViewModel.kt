@@ -90,6 +90,18 @@ class FileBrowserViewModel(
         _uiState.update {
             it.copy(previewPath = path, previewText = null, previewError = null)
         }
+        loadPreview(path)
+    }
+
+    /**
+     * External editors update the shared file while this ViewModel remains alive.
+     * Reload the preview when ASL resumes without closing it or clearing old text.
+     */
+    fun refreshPreview() {
+        _uiState.value.previewPath?.let(::loadPreview)
+    }
+
+    private fun loadPreview(path: String) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { browser.readText(path) }
             _uiState.update { state ->

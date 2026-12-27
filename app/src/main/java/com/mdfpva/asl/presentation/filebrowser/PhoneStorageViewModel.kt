@@ -84,6 +84,23 @@ class PhoneStorageViewModel(
         }
     }
 
+    fun refreshPreview() {
+        val current = _uiState.value
+        val uri = current.previewUri ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { repository.readText(uri) }
+            _uiState.update { state ->
+                if (state.previewUri != uri) return@update state
+                result.fold(
+                    onSuccess = { text -> state.copy(previewText = text, previewError = null) },
+                    onFailure = { error ->
+                        state.copy(previewError = error.message ?: "Could not preview this file.")
+                    },
+                )
+            }
+        }
+    }
+
     fun createDirectory(name: String) {
         val parentUri = _uiState.value.path.lastOrNull()?.uri ?: return
         viewModelScope.launch {
@@ -207,18 +224,7 @@ class PhoneStorageViewModel(
                 previewError = null,
             )
         }
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { repository.readText(entry.uri) }
-            _uiState.update { state ->
-                if (state.previewUri != entry.uri) return@update state
-                result.fold(
-                    onSuccess = { text -> state.copy(previewText = text, previewError = null) },
-                    onFailure = { error ->
-                        state.copy(previewError = error.message ?: "Could not preview this file.")
-                    },
-                )
-            }
-        }
+        refreshPreview()
     }
 
     companion object {
