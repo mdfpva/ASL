@@ -208,6 +208,22 @@ fun AslApp(
                         )
                     }
                 },
+                onEditWith = { entry ->
+                    val root = container.distroRepository.rootfsDir(distro).canonicalFile
+                    val target = java.io.File(root, entry.relativePath).canonicalFile
+                    if (target != root && target.toPath().startsWith(root.toPath()) && target.isFile) {
+                        openWith(
+                            context,
+                            FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.files",
+                                target,
+                            ),
+                            target.name,
+                            edit = true,
+                        )
+                    }
+                },
                 mounts = mounts,
                 onRemoveMount = { mount ->
                     container.distroFolderMountRepository.remove(mount)
@@ -278,6 +294,17 @@ fun AslApp(
                         } else fileUri
                         openWith(context, safeUri, entry.name)
                     },
+                    onEditWith = { entry ->
+                        val fileUri = Uri.parse(entry.uri)
+                        val safeUri = if (fileUri.scheme == "file") {
+                            FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.files",
+                                java.io.File(fileUri.path.orEmpty()),
+                            )
+                        } else fileUri
+                        openWith(context, safeUri, entry.name, edit = true)
+                    },
                     installedDistros = installedDistros,
                     onLinkFolder = phoneViewModel::linkFolder,
                     onClosePreview = phoneViewModel::closePreview,
@@ -295,7 +322,7 @@ fun AslApp(
     }
 }
 
-private fun openWith(context: Context, uri: Uri, displayName: String) {
+private fun openWith(context: Context, uri: Uri, displayName: String, edit: Boolean = false) {
     val providerType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         ?.takeUnless { it == "application/octet-stream" }
     val extensionType = MimeTypeMap.getSingleton()
@@ -306,9 +333,12 @@ private fun openWith(context: Context, uri: Uri, displayName: String) {
     } else {
         "*/*"
     }
-    val intent = Intent(Intent.ACTION_VIEW)
+    val intent = Intent(if (edit) Intent.ACTION_EDIT else Intent.ACTION_VIEW)
         .setDataAndType(uri, resolvedMimeType)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        .addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                if (edit) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0,
+        )
     intent.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
     val uniqueTargets = context.packageManager
         .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -325,10 +355,13 @@ private fun openWith(context: Context, uri: Uri, displayName: String) {
             if (uniqueTargets.size > 1) {
                 putExtra(Intent.EXTRA_INITIAL_INTENTS, uniqueTargets.drop(1).toTypedArray())
             }
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            clipData = intent.clipData
         }
     }
+    chooser.addFlags(
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            if (edit) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0,
+    )
+    chooser.clipData = intent.clipData
     runCatching { context.startActivity(chooser) }
         .onFailure {
             Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show()
