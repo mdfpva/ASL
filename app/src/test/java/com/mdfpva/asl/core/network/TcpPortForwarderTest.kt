@@ -71,6 +71,45 @@ class TcpPortForwarderTest {
     }
 
     @Test
+    fun `preserves the response after the client half-closes its output`() = runBlocking {
+        val loopback = InetAddress.getByName("127.0.0.1")
+        val linuxService = ServerSocket(0, 1, loopback)
+        val responseThread = thread {
+            linuxService.accept().use { socket ->
+                val request = socket.getInputStream().bufferedReader().readText()
+                socket.getOutputStream().bufferedWriter().apply {
+                    write("response:$request")
+                    flush()
+                }
+            }
+        }
+        val androidPort = ServerSocket(0).use { it.localPort }
+        val forwarder = TcpPortForwarder()
+        try {
+            val rule = forwarder.start(
+                guestPort = linuxService.localPort,
+                hostPort = androidPort,
+                exposure = PortForwardExposure.LOCAL_ONLY,
+            ).getOrThrow()
+
+            val response = Socket(loopback, rule.hostPort).use { client ->
+                client.soTimeout = SOCKET_TIMEOUT_MS
+                client.getOutputStream().write("request".toByteArray())
+                client.shutdownOutput()
+                client.getInputStream().bufferedReader().readText()
+            }
+
+            assertEquals("response:request", response)
+            responseThread.join(SOCKET_TIMEOUT_MS.toLong())
+            assertFalse(responseThread.isAlive)
+        } finally {
+            forwarder.close()
+            linuxService.close()
+            responseThread.join(SOCKET_TIMEOUT_MS.toLong())
+        }
+    }
+
+    @Test
     fun `can expose a forward to the local network and rejects duplicate listeners`() = runBlocking {
         val firstPort = availablePort()
         var secondPort = availablePort()

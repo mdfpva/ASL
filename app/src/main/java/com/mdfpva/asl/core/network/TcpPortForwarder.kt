@@ -21,7 +21,6 @@ import java.net.Socket
 import java.util.UUID
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
 
 enum class PortForwardExposure {
     LOCAL_ONLY,
@@ -160,13 +159,17 @@ class TcpPortForwarder {
                 CONNECT_TIMEOUT_MS,
             )
             coroutineScope {
-                val toGuest = async { client.getInputStream().copyTo(guest.getOutputStream()) }
-                val toClient = async { guest.getInputStream().copyTo(client.getOutputStream()) }
+                val toGuest = async {
+                    client.getInputStream().copyTo(guest.getOutputStream())
+                    guest.shutdownOutputQuietly()
+                }
+                val toClient = async {
+                    guest.getInputStream().copyTo(client.getOutputStream())
+                    client.shutdownOutputQuietly()
+                }
                 try {
-                    select<Unit> {
-                        toGuest.onJoin { }
-                        toClient.onJoin { }
-                    }
+                    toGuest.await()
+                    toClient.await()
                 } finally {
                     client.closeQuietly()
                     guest.closeQuietly()
@@ -189,6 +192,14 @@ class TcpPortForwarder {
             close()
         } catch (_: IOException) {
             // Best-effort cleanup.
+        }
+    }
+
+    private fun Socket.shutdownOutputQuietly() {
+        try {
+            shutdownOutput()
+        } catch (_: IOException) {
+            // The peer may have closed while the opposite direction is draining.
         }
     }
 
