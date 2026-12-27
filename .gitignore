@@ -6,6 +6,7 @@ build/
 
 # Local configuration
 local.properties
+.android/
 
 # Android Studio / IntelliJ
 .idea/

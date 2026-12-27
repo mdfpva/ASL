@@ -11,7 +11,10 @@ ASL is a native Android app for choosing and running Linux distributions
 2. Integrate Android storage through bind mounts.
 3. Provide a modern Jetpack Compose interface.
 4. Provide an interactive, color-capable terminal.
-5. Test changes and fix regressions carefully.
+5. Provide a privacy-first file manager that integrates installed Linux
+   distributions with SAF-selected folders and optional Android shared-storage
+   access, including safe copy/move and persistent user-selected PRoot binds.
+6. Test changes and fix regressions carefully.
 
 ## Technology
 
@@ -22,6 +25,10 @@ ASL is a native Android app for choosing and running Linux distributions
   non-interactive commands only.
 - **Terminal:** project-owned emulator with ANSI/SGR support and scrollback.
 - **Storage:** app-private `filesDir` and private external app storage.
+- **Shared phone storage:** SAF grants are user-selected and persisted. Offer
+  `MANAGE_EXTERNAL_STORAGE` only as an explicit opt-in for shared storage and
+  real-path PRoot bind mounts; it never exposes other apps' private data or
+  Android system partitions. SAF URIs cannot be passed to PRoot as host paths.
 
 ## Architecture
 
@@ -30,13 +37,16 @@ com.mdfpva.asl/
 ├── core/
 │   ├── proot/       PRoot command construction and execution
 │   ├── rootfs/      Download, extraction, validation, and preparation
+│   ├── network/     TCP port forwarding
 │   └── terminal/    PTY, terminal session, emulator, keys, and selection
 ├── data/repository/ FileDistroRepository
+│                    PhoneStorageRepository (SAF-granted folders)
 ├── domain/
 │   ├── model/       Distro, DistroCatalog, InstallState
 │   └── repository/  DistroRepository
 └── presentation/
     ├── distrostore/ Distro Store screen and state
+    ├── filebrowser/ unified explorer, distro browsing, and file previews
     ├── terminal/    Terminal screen, input, and metrics
     └── theme/       Compose theme
 ```
@@ -47,6 +57,10 @@ com.mdfpva.asl/
 - **Domain:** distro models and repository interfaces.
 - **Data:** filesystem-backed distro repository.
 - **Core:** PRoot, rootfs operations, PTY, and terminal emulator.
+- **File manager:** show installed distro roots beside explicitly granted
+  Android folders; keep operations inside those granted roots and the app-owned
+  distro rootfs. Use content URIs for Android documents and safe app-owned URIs
+  when opening or sharing distro files with other apps.
 
 Keep UI state separate from rendering. Prefer immutable state, small
 responsibilities, dependency injection, and unit-testable logic.
@@ -96,6 +110,9 @@ proot \
 - `-0` enables PRoot's fake-root behavior inside the container.
 - PRoot and its loader are bundled under `jniLibs/arm64-v8a`; see
   `third_party/proot/README.md`.
+- The glibc `linkfix` fallback copies files because Android may reject hard
+  links. Preserve shadow-utils' `*.lock` link-count protocol when changing it;
+  `groupadd`/`useradd` otherwise fail even though the copy succeeded.
 - The process environment includes `PROOT_TMP_DIR`, `PROOT_LOADER`,
   `HOME=/root`, `TERM=xterm-256color`, and a clean `PATH`.
 - Bind-mount destinations must exist inside the rootfs.
@@ -190,12 +207,28 @@ bash scripts/build-linkfix.sh
 
 1. **Core app (`v0.5.2`):** distro installation, PRoot, persistent terminal,
    Android storage integration, and Compose UI are implemented.
-2. **Polish:** visual file manager and port forwarding.
+2. **Polish:** unified, privacy-first file manager (in progress; installed
+   distro roots alongside user-granted Android folders) and local/LAN TCP port
+   forwarding MVP.
 3. **Advanced:** graphical Linux applications, distro marketplace, and
    container backup/restore.
 4. **Publishing:** validate persistent signing secrets and publish a signed
    GitHub Release. F-Droid still requires complete native sources, a
    reproducible build, and a `fdroiddata` build recipe.
+
+### File manager direction
+
+- The explorer home should present installed distributions as folders alongside
+  the Android folders the user has explicitly granted through SAF.
+- Support navigation, safe previews, create/rename/delete, recursive
+  copy/cut/paste across distro and Android folders, and open-with via granted
+  content URIs. Never expose private rootfs paths directly to other apps.
+- Persist user-selected Android shared-storage-to-distro PRoot bind mounts by
+  distro. Validate both paths, reject root/system mount points and symlink
+  traversal, and explain that new mounts require restarting the terminal.
+- Keep the manager offline and ad-free; do not add analytics or broad storage
+  permissions beyond the explicit all-files opt-in. Explain Android's access
+  limits and that SAF-only grants cannot be live PRoot bind sources.
 
 The original app code is licensed under `AGPL-3.0-or-later`. Bundled PRoot
 remains separately licensed under `GPL-2.0`; preserve its license and notices.

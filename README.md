@@ -23,9 +23,11 @@ terminal** implemented with a JNI shim in C.
   (`app/src/main/cpp/linkfix.c`, loaded through `LD_PRELOAD` via
   `/etc/ld.so.preload` inside the rootfs) replaces `link()`/`linkat()` with a
   copy when the kernel rejects hard links. Without it, `dpkg`/`apt` cannot
-  create `/var/lib/dpkg/status-old`. It is applied during installation and
-  when opening the terminal (`ensurePrepared`), including for existing rootfs
-  installations.
+  create `/var/lib/dpkg/status-old`. For copied `.lock` links, it also emulates
+  the link-count check used by shadow-utils so account-management scripts can
+  safely lock `/etc/passwd` and `/etc/group`. It is applied during installation
+  and when opening the terminal (`ensurePrepared`), including for existing
+  rootfs installations.
 - Per-distro installation under `filesDir/distros/<id>`, with a version marker
   in `filesDir/meta/<id>.version`; per-distro state management (install, open
   terminal, and delete with confirmation).

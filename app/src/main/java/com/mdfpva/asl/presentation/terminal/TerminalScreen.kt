@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ import com.mdfpva.asl.core.terminal.TerminalSelection
 import com.mdfpva.asl.core.terminal.TerminalSnapshot
 import com.mdfpva.asl.core.terminal.selectedTerminalText
 import com.mdfpva.asl.core.terminal.wordSelectionAt
+import com.mdfpva.asl.core.network.PortForwardExposure
+import com.mdfpva.asl.core.network.PortForwardRule
 import com.mdfpva.asl.presentation.theme.AslTheme
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -87,6 +90,9 @@ fun TerminalScreen(
     onTab: () -> Unit,
     onEscape: () -> Unit,
     onResize: (rows: Int, cols: Int) -> Unit,
+    onStartPortForward: (guestPort: Int, hostPort: Int, exposure: PortForwardExposure) -> Unit = { _, _, _ -> },
+    onStopPortForward: (id: String) -> Unit = {},
+    onClearPortForwardError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -97,6 +103,7 @@ fun TerminalScreen(
     var scrollOffset by remember { mutableIntStateOf(0) }
     var fontScale by remember { mutableFloatStateOf(1f) }
     var selection by remember { mutableStateOf<TerminalSelection?>(null) }
+    var showPortForwards by rememberSaveable { mutableStateOf(false) }
     var dragBasePoint by remember { mutableStateOf(Offset.Zero) }
     var dragFixedLine by remember { mutableIntStateOf(0) }
     var dragFixedCol by remember { mutableIntStateOf(0) }
@@ -281,6 +288,16 @@ fun TerminalScreen(
         modifier = modifier,
         containerColor = TerminalBackground,
     ) { innerPadding ->
+        if (showPortForwards) {
+            PortForwardDialog(
+                rules = uiState.portForwards,
+                error = uiState.portForwardError,
+                onDismiss = { showPortForwards = false },
+                onStart = onStartPortForward,
+                onStop = onStopPortForward,
+                onClearError = onClearPortForwardError,
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -511,6 +528,10 @@ fun TerminalScreen(
                 }
                 SpecialKeyButton("Keyboard", uiState.isRunning) {
                     focusInput(showKeyboard = true)
+                }
+                SpecialKeyButton("Ports", true) {
+                    onClearPortForwardError()
+                    showPortForwards = true
                 }
             }
         }

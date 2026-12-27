@@ -13,6 +13,8 @@ class ProotCommandBuilder(
     private val filesDir: File,
     private val nativeLibraryDir: File,
     private val androidStorageDir: File = File(filesDir, "android_storage"),
+    private val additionalBinds: (String) -> List<Pair<String, String>> = { emptyList() },
+    private val androidStorageDirectory: () -> File = { androidStorageDir },
 ) {
     val prootBinary: File get() = File(nativeLibraryDir, PROOT_LIBRARY)
     val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
@@ -81,22 +83,30 @@ class ProotCommandBuilder(
     ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-c", shellCommand)
 
     /**
-     * Base PRoot bind mounts. `/mnt/android_storage` points to the app's
-     * private external-files directory (created if needed); the destination
-     * inside the rootfs is created by `RootfsExtractor.prepareRootfs`.
+     * Base PRoot bind mounts. `/mnt/android_storage` points to shared storage
+     * when Android's explicit all-files access is enabled, otherwise to the
+     * app's private external-files directory. The rootfs destination is prepared
+     * by `RootfsExtractor.prepareRootfs`.
      */
     fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> {
-        androidStorageDir.mkdirs()
-        return listOf(
+        val storageDirectory = androidStorageDirectory()
+        if (!storageDirectory.exists()) storageDirectory.mkdirs()
+        val args = mutableListOf(
             prootBinary.absolutePath,
             "-r", rootfsDir.absolutePath,
             "-b", "/dev",
             "-b", "/proc",
             "-b", "/sys",
-            "-b", "${androidStorageDir.absolutePath}:$GUEST_STORAGE_DIR",
+            "-b", "${storageDirectory.absolutePath}:$GUEST_STORAGE_DIR",
             "-w", workDir,
             "-0",
         )
+        additionalBinds(rootfsDir.name)
+            .filter { File(it.first).isDirectory && it.second.startsWith("/") }
+            .forEach { (host, guest) ->
+                args.addAll(listOf("-b", "$host:$guest"))
+            }
+        return args
     }
 
     /**

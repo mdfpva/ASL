@@ -7,25 +7,45 @@ APK, attaches it to a GitHub Release, and publishes a `SHA256SUMS` file.
 
 ### One-time signing setup
 
-Create a persistent Android release keystore outside the repository and keep
-two secure backups. Never commit the keystore or passwords. The same key must
+Create a persistent Android release keystore in the repository-local
+`.android/` directory, which is ignored by Git, and keep two secure backups.
+Never commit the keystore or passwords. The same key must
 be used for every update published through GitHub, or Android will reject
 updates over the previous APK.
 
 For example, create one locally (choose and safely store your own passwords):
 
 ```sh
-mkdir -p "$HOME/.android"
+mkdir -p .android
+read -rsp "New release keystore password: " ASL_RELEASE_PASSWORD
+printf '\n'
+export ASL_RELEASE_PASSWORD
 keytool -genkeypair -v \
-  -keystore "$HOME/.android/asl-release.jks" \
+  -keystore ".android/asl-release.p12" \
+  -storetype PKCS12 \
   -alias asl \
-  -keyalg RSA -keysize 3072 -validity 10000
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=mdfpva, OU=Android, O=mdfpva, L=Porto, C=PT" \
+  -storepass:env ASL_RELEASE_PASSWORD \
+  -keypass:env ASL_RELEASE_PASSWORD
+unset ASL_RELEASE_PASSWORD
 ```
+
+Enter a strong password at the hidden prompt and keep it in a password manager.
+The `:env` options keep the password value out of shell history and the
+keytool command line. This uses the same password for the PKCS12 keystore and
+private key.
 
 Check that the alias is present:
 
 ```sh
-keytool -list -keystore "$HOME/.android/asl-release.jks" -alias asl
+read -rsp "Release keystore password: " ASL_RELEASE_PASSWORD
+printf '\n'
+export ASL_RELEASE_PASSWORD
+keytool -list -v -storetype PKCS12 \
+  -keystore ".android/asl-release.p12" -alias asl \
+  -storepass:env ASL_RELEASE_PASSWORD
+unset ASL_RELEASE_PASSWORD
 ```
 
 Add these repository **Actions secrets**:
@@ -38,7 +58,7 @@ Add these repository **Actions secrets**:
 In Termux, the keystore can be encoded with:
 
 ```sh
-base64 -w 0 "$HOME/.android/asl-release.jks"
+base64 -w 0 ".android/asl-release.p12"
 ```
 
 On GitHub, open **Settings → Secrets and variables → Actions → New repository

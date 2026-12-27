@@ -1,26 +1,112 @@
 /*
- * linkfix.c — libraria LD_PRELOAD para distros glibc (Ubuntu/Debian) sob PRoot.
+ * LD_PRELOAD compatibility library for glibc distributions under PRoot.
  *
- * O Android nega a criação de hard links em ficheiros de dados de apps
- * (SELinux: link() -> EACCES). O dpkg usa link() para criar backups
- * (/var/lib/dpkg/status-old, diversions-old) e falha com
- * "error creating new backup file ...: Permission denied"; ferramentas como
- * git/ln também falham.
+ * Android may deny hard-link creation in app data (SELinux: link() -> EACCES).
+ * dpkg uses links for backups, while tools such as git and ln also use them.
+ * When the kernel denies a regular-file hard link, this library copies the
+ * file contents and preserves its mode.
  *
- * Esta libraria substitui link()/linkat() por uma cópia do conteúdo quando o
- * kernel recusa o hard link (EACCES/EPERM/EOPNOTSUPP/EXDEV), preservando o
- * modo do ficheiro. É compilada para aarch64 com a glibc do guest (sem ligar
- * libc: os símbolos são resolvidos pelo ld.so da distro quando carregada via
- * LD_PRELOAD).
+ * shadow-utils additionally verifies that a newly-created lock has link count
+ * two. For a copied *.lock fallback, remember the source and report the
+ * expected link count while that lock exists. This preserves shadow-utils'
+ * lock protocol without pretending that arbitrary copied files are hard links.
  *
- * Compilar com scripts/build-linkfix.sh (ver cabeçalho do script).
+ * Build with scripts/build-linkfix.sh (see that script's header).
  */
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <string.h>
 #include <unistd.h>
+
+#define MAX_FAKE_LOCKS 32
+
+struct fake_lock_link {
+    char source[PATH_MAX];
+    char destination[PATH_MAX];
+    int active;
+};
+
+static struct fake_lock_link fake_lock_links[MAX_FAKE_LOCKS];
+
+static int has_lock_suffix(const char *path) {
+    size_t len = strlen(path);
+    return len >= 5 && strcmp(path + len - 5, ".lock") == 0;
+}
+
+static void remember_fake_lock_link(const char *source, const char *destination) {
+    if (!has_lock_suffix(destination)) return;
+    for (int i = 0; i < MAX_FAKE_LOCKS; i++) {
+        if (!fake_lock_links[i].active) {
+            size_t source_len = strlen(source);
+            size_t destination_len = strlen(destination);
+            if (source_len >= sizeof(fake_lock_links[i].source) ||
+                destination_len >= sizeof(fake_lock_links[i].destination)) {
+                return;
+            }
+            memcpy(fake_lock_links[i].source, source, source_len + 1);
+            memcpy(fake_lock_links[i].destination, destination, destination_len + 1);
+            fake_lock_links[i].active = 1;
+            return;
+        }
+    }
+}
+
+static int is_fake_lock_source(const char *path) {
+    for (int i = 0; i < MAX_FAKE_LOCKS; i++) {
+        if (fake_lock_links[i].active &&
+            strcmp(fake_lock_links[i].source, path) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void forget_fake_lock_destination(const char *path) {
+    for (int i = 0; i < MAX_FAKE_LOCKS; i++) {
+        if (fake_lock_links[i].active &&
+            strcmp(fake_lock_links[i].destination, path) == 0) {
+            fake_lock_links[i].active = 0;
+        }
+    }
+}
+
+static int stat_with_fake_links(int dirfd, const char *path, struct stat *st, int flags) {
+    long rc = syscall(SYS_newfstatat, dirfd, path, st, flags);
+    if (rc == 0 && is_fake_lock_source(path)) {
+        st->st_nlink = 2;
+    }
+    return (int) rc;
+}
+
+int stat(const char *path, struct stat *st) {
+    return stat_with_fake_links(AT_FDCWD, path, st, 0);
+}
+
+int lstat(const char *path, struct stat *st) {
+    return stat_with_fake_links(AT_FDCWD, path, st, AT_SYMLINK_NOFOLLOW);
+}
+
+int fstatat(int dirfd, const char *path, struct stat *st, int flags) {
+    return stat_with_fake_links(dirfd, path, st, flags);
+}
+
+int unlink(const char *path) {
+    long rc = syscall(SYS_unlinkat, AT_FDCWD, path, 0);
+    if (rc == 0) forget_fake_lock_destination(path);
+    return (int) rc;
+}
+
+int unlinkat(int dirfd, const char *path, int flags) {
+    long rc = syscall(SYS_unlinkat, dirfd, path, flags);
+    if (rc == 0 && dirfd == AT_FDCWD && flags == 0) {
+        forget_fake_lock_destination(path);
+    }
+    return (int) rc;
+}
 
 static int copy_file(const char *src, const char *dst, int follow) {
     struct stat st;
@@ -101,7 +187,9 @@ int link(const char *oldpath, const char *newpath) {
     }
     int saved = errno;
     if (should_fallback(saved)) {
-        return copy_file(oldpath, newpath, 1);
+        int copied = copy_file(oldpath, newpath, 1);
+        if (copied == 0) remember_fake_lock_link(oldpath, newpath);
+        return copied;
     }
     errno = saved;
     return -1;
@@ -114,7 +202,9 @@ int linkat(int olddirfd, const char *oldpath, int newdirfd, const char *newpath,
     }
     int saved = errno;
     if (should_fallback(saved) && olddirfd == AT_FDCWD && newdirfd == AT_FDCWD) {
-        return copy_file(oldpath, newpath, (flags & AT_SYMLINK_FOLLOW) != 0);
+        int copied = copy_file(oldpath, newpath, (flags & AT_SYMLINK_FOLLOW) != 0);
+        if (copied == 0) remember_fake_lock_link(oldpath, newpath);
+        return copied;
     }
     errno = saved;
     return -1;

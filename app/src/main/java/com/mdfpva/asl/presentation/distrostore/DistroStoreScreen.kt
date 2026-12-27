@@ -54,6 +54,7 @@ fun DistroStoreScreen(
     onInstallClick: (String) -> Unit,
     onOpenTerminalClick: (String) -> Unit,
     onUninstallClick: (String) -> Unit,
+    onBrowseFilesClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var pendingUninstallId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -101,6 +102,7 @@ fun DistroStoreScreen(
                     onInstallClick = { onInstallClick(item.distro.id) },
                     onOpenTerminalClick = { onOpenTerminalClick(item.distro.id) },
                     onUninstallClick = { pendingUninstallId = item.distro.id },
+                    onBrowseFilesClick = { onBrowseFilesClick(item.distro.id) },
                 )
             }
         }
@@ -182,6 +184,7 @@ private fun DistroCard(
     onInstallClick: () -> Unit,
     onOpenTerminalClick: () -> Unit,
     onUninstallClick: () -> Unit,
+    onBrowseFilesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val distro = item.distro
@@ -291,8 +294,11 @@ private fun DistroCard(
                     ) {
                         Text(text = "Open terminal")
                     }
-                    OutlinedButton(onClick = onUninstallClick) {
-                        Text(text = "Delete")
+                    OutlinedButton(
+                        onClick = onBrowseFilesClick,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = "Browse files")
                     }
                 }
 
@@ -307,6 +313,14 @@ private fun DistroCard(
                             "Install"
                         },
                     )
+                }
+            }
+            if (item.isInstalled && !busy) {
+                TextButton(
+                    onClick = onUninstallClick,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(text = "Delete")
                 }
             }
         }

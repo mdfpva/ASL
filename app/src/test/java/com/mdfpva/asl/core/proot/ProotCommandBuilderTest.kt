@@ -51,6 +51,40 @@ class ProotCommandBuilderTest {
     }
 
     @Test
+    fun `adds configured persistent user bind mounts`() {
+        val host = File(filesDir, "phone-share").apply { mkdirs() }
+        val configured = ProotCommandBuilder(
+            filesDir,
+            nativeDir,
+            additionalBinds = { distroId ->
+                if (distroId == "alpine") listOf(host.absolutePath to "/mnt/project") else emptyList()
+            },
+        )
+        val cmd = configured.buildInteractiveCommand(rootfs)
+        val mount = "${host.absolutePath}:/mnt/project"
+        val index = cmd.indexOf(mount)
+        assertTrue("Missing user bind mount: $cmd", index > 0)
+        assertEquals("-b", cmd[index - 1])
+        assertTrue(!configured.buildInteractiveCommand(File(filesDir, "distros/debian")).contains(mount))
+    }
+
+    @Test
+    fun `uses the selected Android storage directory for every new PRoot command`() {
+        val privateStorage = File(filesDir, "private-storage").apply { mkdirs() }
+        val sharedStorage = File(filesDir, "shared-storage").apply { mkdirs() }
+        var selected = privateStorage
+        val configured = ProotCommandBuilder(
+            filesDir,
+            nativeDir,
+            androidStorageDirectory = { selected },
+        )
+
+        assertTrue(configured.baseArguments(rootfs).contains("${privateStorage.absolutePath}:/mnt/android_storage"))
+        selected = sharedStorage
+        assertTrue(configured.baseArguments(rootfs).contains("${sharedStorage.absolutePath}:/mnt/android_storage"))
+    }
+
+    @Test
     fun `non-interactive command uses sh with c option`() {
         val cmd = builder.buildCommand(rootfs, "cat /etc/alpine-release")
         assertEquals(listOf("/bin/sh", "-c", "cat /etc/alpine-release"), cmd.takeLast(3))

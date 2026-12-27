@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mdfpva.asl.AppContainer
+import com.mdfpva.asl.core.network.PortForwardExposure
+import com.mdfpva.asl.core.network.PortForwardRule
+import com.mdfpva.asl.core.network.TcpPortForwarder
 import com.mdfpva.asl.core.terminal.TerminalEmulator
 import com.mdfpva.asl.core.terminal.TerminalSession
 import com.mdfpva.asl.core.terminal.TerminalSnapshot
@@ -15,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +36,8 @@ data class TerminalUiState(
     val isRunning: Boolean = true,
     val exitCode: Int? = null,
     val error: String? = null,
+    val portForwards: List<PortForwardRule> = emptyList(),
+    val portForwardError: String? = null,
 )
 
 class TerminalViewModel(
@@ -40,6 +46,7 @@ class TerminalViewModel(
 ) : ViewModel() {
 
     private val emulator = TerminalEmulator(INITIAL_ROWS, INITIAL_COLS)
+    private val portForwarder = TcpPortForwarder()
     private val _uiState = MutableStateFlow(TerminalUiState(snapshot = emulator.snapshot()))
     val uiState: StateFlow<TerminalUiState> = _uiState.asStateFlow()
 
@@ -48,6 +55,11 @@ class TerminalViewModel(
     private var currentCols = INITIAL_COLS
 
     init {
+        viewModelScope.launch {
+            portForwarder.rules.collect { rules ->
+                _uiState.update { it.copy(portForwards = rules) }
+            }
+        }
         startSession()
     }
 
@@ -149,6 +161,26 @@ class TerminalViewModel(
         session?.write("\u001b")
     }
 
+    fun startPortForward(guestPort: Int, hostPort: Int, exposure: PortForwardExposure) {
+        viewModelScope.launch {
+            val result = portForwarder.start(guestPort, hostPort, exposure)
+            _uiState.update {
+                it.copy(portForwardError = result.exceptionOrNull()?.message)
+            }
+        }
+    }
+
+    fun stopPortForward(id: String) {
+        viewModelScope.launch {
+            portForwarder.stop(id)
+            _uiState.update { it.copy(portForwardError = null) }
+        }
+    }
+
+    fun clearPortForwardError() {
+        _uiState.update { it.copy(portForwardError = null) }
+    }
+
     fun resize(rows: Int, cols: Int) {
         if (rows == currentRows && cols == currentCols) return
         currentRows = rows
@@ -166,6 +198,7 @@ class TerminalViewModel(
     override fun onCleared() {
         session?.close()
         session = null
+        portForwarder.close()
         super.onCleared()
     }
 

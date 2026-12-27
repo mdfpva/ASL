@@ -2,9 +2,14 @@ package com.mdfpva.asl
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
+import android.os.Environment
 import com.mdfpva.asl.core.proot.ProotCommandBuilder
 import com.mdfpva.asl.core.proot.ProotExecutor
 import com.mdfpva.asl.data.repository.FileDistroRepository
+import com.mdfpva.asl.data.repository.ExplorerFileOperations
+import com.mdfpva.asl.data.repository.DistroFolderMountRepository
+import com.mdfpva.asl.data.repository.PhoneStorageRepository
 import com.mdfpva.asl.domain.repository.DistroRepository
 import java.io.File
 
@@ -27,9 +32,9 @@ class AppContainer(context: Context) {
     val filesDir: File get() = appContext.filesDir
 
     /**
-     * Directory shared with distros at `/mnt/android_storage`: the app's
-     * private external-files directory, visible through file managers/USB at
-     * `Android/data/com.mdfpva.asl/files` (no special permissions required).
+     * Fallback directory shared with distros at `/mnt/android_storage` when
+     * optional all-files access is not enabled. With that access, the PRoot
+     * builder instead binds Android's shared-storage root at the same guest path.
      */
     val androidStorageDir: File
         get() = appContext.getExternalFilesDir(null) ?: File(filesDir, "android_storage")
@@ -38,7 +43,22 @@ class AppContainer(context: Context) {
         get() = File(appContext.applicationInfo.nativeLibraryDir.orEmpty())
 
     val prootCommandBuilder: ProotCommandBuilder by lazy {
-        ProotCommandBuilder(filesDir, nativeLibraryDir, androidStorageDir)
+        ProotCommandBuilder(
+            filesDir,
+            nativeLibraryDir,
+            androidStorageDir,
+            additionalBinds = { distroId ->
+                distroFolderMountRepository.forDistro(distroId)
+                    .map { it.hostDirectory to it.guestDirectory }
+            },
+            androidStorageDirectory = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+                    Environment.getExternalStorageDirectory()
+                } else {
+                    androidStorageDir
+                }
+            },
+        )
     }
 
     val prootExecutor: ProotExecutor by lazy {
@@ -52,5 +72,17 @@ class AppContainer(context: Context) {
                 appContext.assets.open("liblinkfix.aarch64.so").use { it.readBytes() }
             },
         )
+    }
+
+    val phoneStorageRepository: PhoneStorageRepository by lazy {
+        PhoneStorageRepository(appContext)
+    }
+
+    val explorerFileOperations: ExplorerFileOperations by lazy {
+        ExplorerFileOperations(appContext, distroRepository)
+    }
+
+    val distroFolderMountRepository: DistroFolderMountRepository by lazy {
+        DistroFolderMountRepository(appContext, distroRepository)
     }
 }
