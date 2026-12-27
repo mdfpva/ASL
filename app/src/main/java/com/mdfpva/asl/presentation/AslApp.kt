@@ -6,6 +6,8 @@ import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -208,22 +210,6 @@ fun AslApp(
                         )
                     }
                 },
-                onEditWith = { entry ->
-                    val root = container.distroRepository.rootfsDir(distro).canonicalFile
-                    val target = java.io.File(root, entry.relativePath).canonicalFile
-                    if (target != root && target.toPath().startsWith(root.toPath()) && target.isFile) {
-                        openWith(
-                            context,
-                            FileProvider.getUriForFile(
-                                context,
-                                "${context.packageName}.files",
-                                target,
-                            ),
-                            target.name,
-                            edit = true,
-                        )
-                    }
-                },
                 mounts = mounts,
                 onRemoveMount = { mount ->
                     container.distroFolderMountRepository.remove(mount)
@@ -294,17 +280,6 @@ fun AslApp(
                         } else fileUri
                         openWith(context, safeUri, entry.name)
                     },
-                    onEditWith = { entry ->
-                        val fileUri = Uri.parse(entry.uri)
-                        val safeUri = if (fileUri.scheme == "file") {
-                            FileProvider.getUriForFile(
-                                context,
-                                "${context.packageName}.files",
-                                java.io.File(fileUri.path.orEmpty()),
-                            )
-                        } else fileUri
-                        openWith(context, safeUri, entry.name, edit = true)
-                    },
                     installedDistros = installedDistros,
                     onLinkFolder = phoneViewModel::linkFolder,
                     onClosePreview = phoneViewModel::closePreview,
@@ -322,7 +297,39 @@ fun AslApp(
     }
 }
 
-private fun openWith(context: Context, uri: Uri, displayName: String, edit: Boolean = false) {
+private fun openWith(context: Context, uri: Uri, displayName: String) {
+    if (displayName.endsWith(".apk", ignoreCase = true)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            Toast.makeText(
+                context,
+                "Allow ASL to install APKs, then return and tap the APK again.",
+                Toast.LENGTH_LONG,
+            ).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
+            }.onFailure {
+                Toast.makeText(context, "Could not open Android install settings.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        installIntent.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
+        runCatching { context.startActivity(installIntent) }
+            .onFailure {
+                Toast.makeText(context, "Android could not start the package installer.", Toast.LENGTH_SHORT).show()
+            }
+        return
+    }
+
     val providerType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         ?.takeUnless { it == "application/octet-stream" }
     val extensionType = MimeTypeMap.getSingleton()
@@ -333,12 +340,9 @@ private fun openWith(context: Context, uri: Uri, displayName: String, edit: Bool
     } else {
         "*/*"
     }
-    val intent = Intent(if (edit) Intent.ACTION_EDIT else Intent.ACTION_VIEW)
+    val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, resolvedMimeType)
-        .addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                if (edit) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0,
-        )
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     intent.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
     val uniqueTargets = context.packageManager
         .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -357,10 +361,7 @@ private fun openWith(context: Context, uri: Uri, displayName: String, edit: Bool
             }
         }
     }
-    chooser.addFlags(
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            if (edit) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0,
-    )
+    chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     chooser.clipData = intent.clipData
     runCatching { context.startActivity(chooser) }
         .onFailure {

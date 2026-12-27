@@ -66,7 +66,6 @@ fun FileBrowserScreen(
     onCut: (RootfsFileEntry) -> Unit,
     onPaste: () -> Unit,
     onOpenWith: (RootfsFileEntry) -> Unit,
-    onEditWith: (RootfsFileEntry) -> Unit,
     mounts: List<DistroFolderMount>,
     onRemoveMount: (DistroFolderMount) -> Unit,
     modifier: Modifier = Modifier,
@@ -97,7 +96,6 @@ fun FileBrowserScreen(
                     actions = {
                         uiState.entries.firstOrNull { it.relativePath == uiState.previewPath }?.let { entry ->
                             TextButton(onClick = { onOpenWith(entry) }) { Text("Open with") }
-                            TextButton(onClick = { onEditWith(entry) }) { Text("Edit with") }
                         }
                     },
                 )
@@ -159,7 +157,6 @@ fun FileBrowserScreen(
                 onCopy = onCopy,
                 onCut = onCut,
                 onOpenWith = onOpenWith,
-                onEditWith = onEditWith,
                 clipboard = clipboard,
                 onPaste = onPaste,
                 modifier = Modifier.padding(innerPadding),
@@ -249,7 +246,6 @@ private fun DirectoryContent(
     onCopy: (RootfsFileEntry) -> Unit,
     onCut: (RootfsFileEntry) -> Unit,
     onOpenWith: (RootfsFileEntry) -> Unit,
-    onEditWith: (RootfsFileEntry) -> Unit,
     clipboard: ExplorerClipboard?,
     onPaste: () -> Unit,
     modifier: Modifier = Modifier,
@@ -325,9 +321,6 @@ private fun DirectoryContent(
                     onOpenWith = if (entry.type == RootfsEntryType.FILE) {
                         { onOpenWith(entry) }
                     } else null,
-                    onEditWith = if (entry.type == RootfsEntryType.FILE) {
-                        { onEditWith(entry) }
-                    } else null,
                 )
             }
             if (entries.isEmpty() && path.isEmpty()) {
@@ -354,7 +347,6 @@ private fun EntryRow(
     onCopy: (() -> Unit)? = null,
     onCut: (() -> Unit)? = null,
     onOpenWith: (() -> Unit)? = null,
-    onEditWith: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -388,7 +380,6 @@ private fun EntryRow(
                 onCopy = onCopy,
                 onCut = onCut,
                 onOpenWith = onOpenWith,
-                onEditWith = onEditWith,
             )
         }
     }
@@ -402,7 +393,6 @@ private fun EntryActionsMenu(
     onCopy: (() -> Unit)?,
     onCut: (() -> Unit)?,
     onOpenWith: (() -> Unit)?,
-    onEditWith: (() -> Unit)?,
 ) {
     var expanded by remember { mutableStateOf(false) }
     TextButton(onClick = { expanded = true }) { Text("More") }
@@ -415,9 +405,6 @@ private fun EntryActionsMenu(
         }
         if (onOpenWith != null) {
             DropdownMenuItem(text = { Text("Open with…") }, onClick = { expanded = false; onOpenWith() })
-        }
-        if (onEditWith != null) {
-            DropdownMenuItem(text = { Text("Edit with…") }, onClick = { expanded = false; onEditWith() })
         }
         DropdownMenuItem(
             text = { Text("Rename") },
@@ -534,7 +521,6 @@ private fun FileBrowserPreview() {
             onCut = {},
             onPaste = {},
             onOpenWith = {},
-            onEditWith = {},
             mounts = emptyList(),
             onRemoveMount = {},
         )

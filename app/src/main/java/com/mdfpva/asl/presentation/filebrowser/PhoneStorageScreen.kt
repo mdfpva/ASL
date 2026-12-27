@@ -61,7 +61,6 @@ fun PhoneStorageScreen(
     onCut: (PhoneStorageEntry) -> Unit,
     onPaste: () -> Unit,
     onOpenWith: (PhoneStorageEntry) -> Unit,
-    onEditWith: (PhoneStorageEntry) -> Unit,
     installedDistros: List<Distro>,
     onLinkFolder: (PhoneStorageEntry, String, String) -> Unit,
     modifier: Modifier = Modifier,
@@ -97,19 +96,6 @@ fun PhoneStorageScreen(
                                 )
                             },
                         ) { Text("Open with") }
-                        TextButton(
-                            onClick = {
-                                onEditWith(
-                                    PhoneStorageEntry(
-                                        uiState.previewUri,
-                                        uiState.previewName,
-                                        false,
-                                        true,
-                                        0L,
-                                    ),
-                                )
-                            },
-                        ) { Text("Edit with") }
                     },
                 )
             } else {
@@ -166,7 +152,6 @@ fun PhoneStorageScreen(
                 onCopy = onCopy,
                 onCut = onCut,
                 onOpenWith = onOpenWith,
-                onEditWith = onEditWith,
                 onLinkFolder = { linkTarget = it },
                 clipboard = clipboard,
                 onPaste = onPaste,
@@ -241,7 +226,6 @@ private fun PhoneDirectory(
     onCopy: (PhoneStorageEntry) -> Unit,
     onCut: (PhoneStorageEntry) -> Unit,
     onOpenWith: (PhoneStorageEntry) -> Unit,
-    onEditWith: (PhoneStorageEntry) -> Unit,
     onLinkFolder: (PhoneStorageEntry) -> Unit,
     clipboard: ExplorerClipboard?,
     onPaste: () -> Unit,
@@ -303,7 +287,6 @@ private fun PhoneDirectory(
                     onCopy = { onCopy(entry) },
                     onCut = { onCut(entry) },
                     onOpenWith = if (entry.isFile) ({ onOpenWith(entry) }) else null,
-                    onEditWith = if (entry.isFile) ({ onEditWith(entry) }) else null,
                     onLinkFolder = if (entry.isDirectory && entry.uri.startsWith("file://")) {
                         { onLinkFolder(entry) }
                     } else null,
@@ -333,7 +316,6 @@ private fun PhoneEntryRow(
     onCopy: (() -> Unit)? = null,
     onCut: (() -> Unit)? = null,
     onOpenWith: (() -> Unit)? = null,
-    onEditWith: (() -> Unit)? = null,
     onLinkFolder: (() -> Unit)? = null,
 ) {
     Row(
@@ -355,7 +337,7 @@ private fun PhoneEntryRow(
             )
         }
         if (onRename != null && onDelete != null) {
-            PhoneEntryActionsMenu(onRename, onDelete, onCopy, onCut, onOpenWith, onEditWith, onLinkFolder)
+            PhoneEntryActionsMenu(onRename, onDelete, onCopy, onCut, onOpenWith, onLinkFolder)
         }
     }
     HorizontalDivider(modifier = Modifier.padding(start = 52.dp))
@@ -368,7 +350,6 @@ private fun PhoneEntryActionsMenu(
     onCopy: (() -> Unit)?,
     onCut: (() -> Unit)?,
     onOpenWith: (() -> Unit)?,
-    onEditWith: (() -> Unit)?,
     onLinkFolder: (() -> Unit)?,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -382,9 +363,6 @@ private fun PhoneEntryActionsMenu(
         }
         if (onOpenWith != null) {
             DropdownMenuItem(text = { Text("Open with…") }, onClick = { expanded = false; onOpenWith() })
-        }
-        if (onEditWith != null) {
-            DropdownMenuItem(text = { Text("Edit with…") }, onClick = { expanded = false; onEditWith() })
         }
         if (onLinkFolder != null) {
             DropdownMenuItem(text = { Text("Link into Linux…") }, onClick = { expanded = false; onLinkFolder() })
