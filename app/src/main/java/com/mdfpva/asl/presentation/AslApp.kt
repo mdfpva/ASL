@@ -340,20 +340,34 @@ private fun openWith(context: Context, uri: Uri, displayName: String) {
     } else {
         "*/*"
     }
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, resolvedMimeType)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-    intent.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
-    val uniqueTargets = context.packageManager
-        .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        .distinctBy { it.activityInfo?.packageName }
-        .mapNotNull { resolveInfo ->
-            resolveInfo.activityInfo?.let { activity ->
-                Intent(intent).setComponent(ComponentName(activity.packageName, activity.name))
+    val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    val candidateIntents = listOf(Intent.ACTION_EDIT, Intent.ACTION_VIEW).flatMap { action ->
+        Intent(action)
+            .setDataAndType(uri, resolvedMimeType)
+            .addFlags(grantFlags)
+            .also {
+                it.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
             }
-        }
+            .let { queryIntent ->
+                context.packageManager
+                    .queryIntentActivities(queryIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                    .mapNotNull { resolveInfo ->
+                        resolveInfo.activityInfo?.let { activity ->
+                            Intent(queryIntent).setComponent(
+                                ComponentName(activity.packageName, activity.name),
+                            )
+                        }
+                    }
+            }
+    }
+    // Prefer a package's EDIT handler, but retain VIEW-only apps in the same chooser.
+    val uniqueTargets = candidateIntents.distinctBy { it.component?.packageName }
+    val fallbackIntent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, resolvedMimeType)
+        .addFlags(grantFlags)
+        .apply { clipData = ClipData.newUri(context.contentResolver, displayName, uri) }
     val chooser = if (uniqueTargets.isEmpty()) {
-        Intent.createChooser(intent, "Open with")
+        Intent.createChooser(fallbackIntent, "Open with")
     } else {
         Intent.createChooser(uniqueTargets.first(), "Open with").apply {
             if (uniqueTargets.size > 1) {
@@ -361,8 +375,8 @@ private fun openWith(context: Context, uri: Uri, displayName: String) {
             }
         }
     }
-    chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-    chooser.clipData = intent.clipData
+    chooser.addFlags(grantFlags)
+    chooser.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
     runCatching { context.startActivity(chooser) }
         .onFailure {
             Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show()
