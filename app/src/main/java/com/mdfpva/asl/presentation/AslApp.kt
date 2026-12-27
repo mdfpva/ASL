@@ -3,7 +3,9 @@ package com.mdfpva.asl.presentation
 import android.net.Uri
 import android.content.Context
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -35,6 +37,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mdfpva.asl.AppContainer
 import com.mdfpva.asl.domain.model.DistroCatalog
+import com.mdfpva.asl.core.file.looksLikeUtf8Text
+import com.mdfpva.asl.core.file.mimeLookupExtension
 import com.mdfpva.asl.presentation.filebrowser.FileBrowserScreen
 import com.mdfpva.asl.presentation.filebrowser.FileBrowserViewModel
 import com.mdfpva.asl.presentation.filebrowser.ExplorerHomeScreen
@@ -294,21 +298,53 @@ fun AslApp(
 private fun openWith(context: Context, uri: Uri, displayName: String) {
     val providerType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         ?.takeUnless { it == "application/octet-stream" }
-    val resolvedMimeType = providerType ?: mimeType(displayName)
+    val extensionType = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(mimeLookupExtension(displayName))
+        ?.takeUnless { it == "application/octet-stream" }
+    val resolvedMimeType = providerType ?: extensionType ?: if (isUtf8Text(context, uri)) {
+        "text/plain"
+    } else {
+        "*/*"
+    }
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, resolvedMimeType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     intent.clipData = ClipData.newUri(context.contentResolver, displayName, uri)
-    runCatching { context.startActivity(Intent.createChooser(intent, "Open with")) }
+    val uniqueTargets = context.packageManager
+        .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        .distinctBy { it.activityInfo?.packageName }
+        .mapNotNull { resolveInfo ->
+            resolveInfo.activityInfo?.let { activity ->
+                Intent(intent).setComponent(ComponentName(activity.packageName, activity.name))
+            }
+        }
+    val chooser = if (uniqueTargets.isEmpty()) {
+        Intent.createChooser(intent, "Open with")
+    } else {
+        Intent.createChooser(uniqueTargets.first(), "Open with").apply {
+            if (uniqueTargets.size > 1) {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, uniqueTargets.drop(1).toTypedArray())
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = intent.clipData
+        }
+    }
+    runCatching { context.startActivity(chooser) }
         .onFailure {
             Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show()
         }
 }
 
-private fun mimeType(name: String): String =
-    MimeTypeMap.getSingleton()
-        .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-        ?: "*/*"
+private fun isUtf8Text(context: Context, uri: Uri): Boolean {
+    val sample = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(8 * 1024)
+            val count = input.read(buffer)
+            if (count <= 0) ByteArray(0) else buffer.copyOf(count)
+        }
+    }.getOrNull() ?: return false
+    return looksLikeUtf8Text(sample)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
