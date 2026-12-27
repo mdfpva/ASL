@@ -93,6 +93,7 @@ fun TerminalScreen(
     onStartPortForward: (guestPort: Int, hostPort: Int, exposure: PortForwardExposure) -> Unit = { _, _, _ -> },
     onStopPortForward: (id: String) -> Unit = {},
     onClearPortForwardError: () -> Unit = {},
+    onSetKeepInBackground: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -532,6 +533,12 @@ fun TerminalScreen(
                 SpecialKeyButton("Ports", true) {
                     onClearPortForwardError()
                     showPortForwards = true
+                }
+                SpecialKeyButton(
+                    if (uiState.keepInBackground) "Background: On" else "Background: Off",
+                    true,
+                ) {
+                    onSetKeepInBackground(!uiState.keepInBackground)
                 }
             }
         }

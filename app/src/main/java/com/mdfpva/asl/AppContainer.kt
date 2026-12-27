@@ -16,6 +16,17 @@ import java.io.File
 class AslApplication : Application() {
     lateinit var container: AppContainer
         private set
+    val terminalNavigationRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    fun requestTerminalNavigation(distroId: String?) {
+        terminalNavigationRequest.value = distroId
+    }
+
+    fun consumeTerminalNavigationRequest(distroId: String) {
+        if (terminalNavigationRequest.value == distroId) {
+            terminalNavigationRequest.value = null
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()

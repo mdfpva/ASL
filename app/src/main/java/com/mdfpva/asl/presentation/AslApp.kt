@@ -1,5 +1,6 @@
 package com.mdfpva.asl.presentation
 
+import android.Manifest
 import android.net.Uri
 import android.content.Context
 import android.content.ClipData
@@ -10,6 +11,8 @@ import android.os.Build
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,9 +72,21 @@ private object Routes {
 @Composable
 fun AslApp(
     container: AppContainer,
+    terminalNavigationRequest: kotlinx.coroutines.flow.StateFlow<String?>,
+    onTerminalNavigationHandled: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    val requestedTerminalDistro by terminalNavigationRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedTerminalDistro) {
+        val distroId = requestedTerminalDistro ?: return@LaunchedEffect
+        if (DistroCatalog.byId(distroId) != null) {
+            navController.navigate(Routes.terminal(distroId)) {
+                launchSingleTop = true
+            }
+        }
+        onTerminalNavigationHandled(distroId)
+    }
 
     NavHost(
         navController = navController,
@@ -143,10 +158,24 @@ fun AslApp(
         ) { backStackEntry ->
             val distroId = backStackEntry.arguments?.getString(Routes.TERMINAL_ARG)
             val distro = distroId?.let { DistroCatalog.byId(it) } ?: DistroCatalog.alpine
+            val context = LocalContext.current
             val terminalViewModel: TerminalViewModel = viewModel(
-                factory = TerminalViewModel.factory(container, distro),
+                factory = TerminalViewModel.factory(context.applicationContext, distro),
             )
             val uiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                if (granted) {
+                    terminalViewModel.setKeepInBackground(true)
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Allow notifications to keep the terminal running in background.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
 
             TerminalScreen(
                 uiState = uiState,
@@ -158,6 +187,19 @@ fun AslApp(
                 onStartPortForward = terminalViewModel::startPortForward,
                 onStopPortForward = terminalViewModel::stopPortForward,
                 onClearPortForwardError = terminalViewModel::clearPortForwardError,
+                onSetKeepInBackground = { enabled ->
+                    if (!enabled) {
+                        terminalViewModel.setKeepInBackground(false)
+                    } else if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        terminalViewModel.setKeepInBackground(true)
+                    }
+                },
             )
         }
 
