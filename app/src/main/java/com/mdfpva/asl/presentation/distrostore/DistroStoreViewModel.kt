@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.model.InstallState
+import com.mdfpva.asl.domain.model.isReady
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +27,7 @@ data class DistroItem(
     val distro: Distro,
     val installState: InstallState,
 ) {
-    val isInstalled: Boolean get() = installState is InstallState.Ready
+    val isInstalled: Boolean get() = installState.isReady
 }
 
 data class DistroStoreUiState(
@@ -82,7 +83,7 @@ class DistroStoreViewModel(
         installJobs[distroId] = viewModelScope.launch {
             repository.install(distro).collect { state ->
                 updateItem(distroId) { it.copy(installState = state) }
-                if (state is InstallState.Ready) {
+                if (state == InstallState.Ready) {
                     _events.send(StoreEvent.OpenTerminal(distroId))
                 }
             }

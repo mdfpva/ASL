@@ -255,6 +255,23 @@ private fun DistroCard(
                     )
                 }
 
+                InstallState.RefreshingPackageIndexes -> {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ProgressSection(
+                        progress = null,
+                        label = "Refreshing package indexes…",
+                    )
+                }
+
+                is InstallState.ReadyWithWarning -> {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
                 is InstallState.Error -> {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

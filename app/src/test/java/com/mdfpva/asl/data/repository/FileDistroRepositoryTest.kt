@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -15,6 +16,20 @@ class FileDistroRepositoryTest {
 
     private val baseDir: File = Files.createTempDirectory("asl-repo").toFile()
     private val repo = FileDistroRepository(baseDir)
+
+    @Test
+    fun `uses each distro package manager to refresh indexes`() {
+        assertEquals(
+            "DEBIAN_FRONTEND=noninteractive apt-get update",
+            packageIndexRefreshCommand(DistroCatalog.debian.id),
+        )
+        assertEquals(
+            "DEBIAN_FRONTEND=noninteractive apt-get update",
+            packageIndexRefreshCommand(DistroCatalog.ubuntu.id),
+        )
+        assertEquals("apk update", packageIndexRefreshCommand(DistroCatalog.alpine.id))
+        assertNull(packageIndexRefreshCommand("unknown"))
+    }
 
     private fun createInstalledTree(
         distro: Distro = DistroCatalog.alpine,

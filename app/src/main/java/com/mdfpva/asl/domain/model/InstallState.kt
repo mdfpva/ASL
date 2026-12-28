@@ -25,7 +25,13 @@ sealed interface InstallState {
         val progress: Float?,
     ) : InstallState
 
+    data object RefreshingPackageIndexes : InstallState
+
     data object Ready : InstallState
+
+    data class ReadyWithWarning(
+        val message: String,
+    ) : InstallState
 
     data class Error(
         val message: String,
@@ -35,4 +41,8 @@ sealed interface InstallState {
 val InstallState.isInProgress: Boolean
     get() = this is InstallState.Downloading ||
         this is InstallState.Verifying ||
-        this is InstallState.Extracting
+        this is InstallState.Extracting ||
+        this is InstallState.RefreshingPackageIndexes
+
+val InstallState.isReady: Boolean
+    get() = this == InstallState.Ready || this is InstallState.ReadyWithWarning

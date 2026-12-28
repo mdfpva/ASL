@@ -4,6 +4,7 @@ import android.util.Log
 import com.mdfpva.asl.core.rootfs.RootfsDownloader
 import com.mdfpva.asl.core.rootfs.RootfsExtractor
 import com.mdfpva.asl.core.rootfs.Sha256
+import com.mdfpva.asl.core.proot.ProotExecutor
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.InstallState
 import com.mdfpva.asl.domain.repository.DistroRepository
@@ -31,6 +32,7 @@ class FileDistroRepository(
     glibcCompatLibrary: (() -> ByteArray)? = null,
     private val extractor: RootfsExtractor = RootfsExtractor(compatLibrary = glibcCompatLibrary),
     private val sha256: (File) -> String = Sha256::ofFile,
+    private val prootExecutor: ProotExecutor? = null,
 ) : DistroRepository {
 
     private val downloadsDir = File(baseDir, "downloads")
@@ -111,10 +113,19 @@ class FileDistroRepository(
             extractor.prepareRootfs(rootfs)
             extractor.configureSshdDefaults(rootfs)
 
+            val packageIndexWarning = prootExecutor?.let { executor ->
+                emit(InstallState.RefreshingPackageIndexes)
+                refreshPackageIndexes(executor, rootfs, distro)
+            }
+
             metaDir.mkdirs()
             versionFile(distro).writeText(distro.version)
             archive.delete()
-            emit(InstallState.Ready)
+            if (packageIndexWarning == null) {
+                emit(InstallState.Ready)
+            } else {
+                emit(InstallState.ReadyWithWarning(packageIndexWarning))
+            }
         } catch (e: CancellationException) {
             partial.delete()
             if (extractionStarted) rootfs.deleteRecursively()
@@ -144,8 +155,49 @@ class FileDistroRepository(
         }
     }
 
+    private suspend fun refreshPackageIndexes(
+        executor: ProotExecutor,
+        rootfs: File,
+        distro: Distro,
+    ): String? {
+        val command = packageIndexRefreshCommand(distro.id)
+            ?: return "Automatic package-index refresh is not configured for this distro."
+        val result = executor.run(rootfs, command, PACKAGE_INDEX_TIMEOUT_MS)
+        val commandResult = result.getOrElse { error ->
+            Log.w(TAG, "Could not refresh ${distro.id} package indexes.", error)
+            return packageIndexWarning(command, error.message)
+        }
+        if (commandResult.exitCode != 0) {
+            val details = listOf(commandResult.stderr, commandResult.stdout)
+                .firstOrNull { it.isNotBlank() }
+                ?.trim()
+                ?.take(MAX_WARNING_DETAILS_LENGTH)
+            Log.w(
+                TAG,
+                "Package-index refresh for ${distro.id} exited with ${commandResult.exitCode}: $details",
+            )
+            return packageIndexWarning(command, details)
+        }
+        return null
+    }
+
+    private fun packageIndexWarning(command: String, details: String?): String =
+        buildString {
+            append("The distro was installed, but package indexes could not be refreshed. ")
+            append("Run `$command` in its terminal before installing packages.")
+            if (!details.isNullOrBlank()) append("\n$details")
+        }
+
     private companion object {
         const val TAG = "FileDistroRepository"
         const val VERSION_SUFFIX = ".version"
+        const val PACKAGE_INDEX_TIMEOUT_MS = 5 * 60 * 1000L
+        const val MAX_WARNING_DETAILS_LENGTH = 500
     }
+}
+
+internal fun packageIndexRefreshCommand(distroId: String): String? = when (distroId) {
+    "debian", "ubuntu" -> "DEBIAN_FRONTEND=noninteractive apt-get update"
+    "alpine" -> "apk update"
+    else -> null
 }

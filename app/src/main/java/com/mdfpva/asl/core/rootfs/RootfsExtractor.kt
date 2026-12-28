@@ -389,24 +389,24 @@ class RootfsExtractor(
 
     private companion object {
         val SSHD_CONFIG = """
-            # Porta alta obrigatória no PRoot (sem root real)
+            # High port required by PRoot (no real root privileges)
             Port 8022
             ListenAddress 0.0.0.0
 
-            # Autenticação
+            # Authentication
             PermitRootLogin yes
             PasswordAuthentication yes
             PubkeyAuthentication yes
 
-            # Ajustes obrigatórios para funcionar em PRoot sem erros
+            # Required PRoot compatibility settings
             UsePAM no
             StrictModes no
 
-            # Manter a ligação ativa e evitar quedas
+            # Keep connections alive and avoid drops
             ClientAliveInterval 60
             ClientAliveCountMax 3
 
-            # Suporte para transferência de ficheiros (SFTP/SCP)
+            # File transfer support (SFTP/SCP)
             Subsystem sftp internal-sftp
         """.trimIndent() + "\n"
 
