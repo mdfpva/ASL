@@ -109,6 +109,7 @@ class FileDistroRepository(
                 emit(InstallState.Extracting(progress))
             }
             extractor.prepareRootfs(rootfs)
+            extractor.configureSshdDefaults(rootfs)
 
             metaDir.mkdirs()
             versionFile(distro).writeText(distro.version)

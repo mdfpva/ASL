@@ -95,4 +95,43 @@ class RootfsExtractorTest {
         assertFalse(File(rootfs, "etc/ld.so.preload").exists())
         assertFalse(File(rootfs, "usr/local/lib/liblinkfix.so").exists())
     }
+
+    @Test
+    fun `configures sshd defaults for a newly installed rootfs`() {
+        val rootfs = tempDir("asl-sshd")
+        val config = File(rootfs, "etc/ssh/sshd_config")
+        config.parentFile?.mkdirs()
+        config.writeText("Port 22\nPermitRootLogin prohibit-password\n")
+
+        RootfsExtractor().configureSshdDefaults(rootfs)
+
+        assertEquals(
+            """
+                # Porta alta obrigatória no PRoot (sem root real)
+                Port 8022
+                ListenAddress 0.0.0.0
+
+                # Autenticação
+                PermitRootLogin yes
+                PasswordAuthentication yes
+                PubkeyAuthentication yes
+
+                # Ajustes obrigatórios para funcionar em PRoot sem erros
+                UsePAM no
+                StrictModes no
+
+                # Manter a ligação ativa e evitar quedas
+                ClientAliveInterval 60
+                ClientAliveCountMax 3
+
+                # Suporte para transferência de ficheiros (SFTP/SCP)
+                Subsystem sftp internal-sftp
+            """.trimIndent() + "\n",
+            config.readText(),
+        )
+
+        config.writeText("User-defined SSH configuration\n")
+        RootfsExtractor().prepareRootfs(rootfs)
+        assertEquals("User-defined SSH configuration\n", config.readText())
+    }
 }

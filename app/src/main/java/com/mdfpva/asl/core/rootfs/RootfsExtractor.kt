@@ -150,6 +150,18 @@ class RootfsExtractor(
     }
 
     /**
+     * Installs ASL's SSH server defaults into a freshly extracted rootfs.
+     * This is intentionally separate from [prepareRootfs], which also runs
+     * when starting an already-installed distro and must not overwrite edits.
+     */
+    fun configureSshdDefaults(rootfsDir: File) {
+        writeConfigFile(
+            File(rootfsDir, "etc/ssh/sshd_config"),
+            SSHD_CONFIG,
+        )
+    }
+
+    /**
      * In glibc rootfs files (Ubuntu/Debian), installs the hard-link
      * compatibility library and registers it in `/etc/ld.so.preload`. Without
      * it, `apt`/`dpkg` fail to create backups such as `/var/lib/dpkg/status-old`.
@@ -376,6 +388,28 @@ class RootfsExtractor(
     }
 
     private companion object {
+        val SSHD_CONFIG = """
+            # Porta alta obrigatória no PRoot (sem root real)
+            Port 8022
+            ListenAddress 0.0.0.0
+
+            # Autenticação
+            PermitRootLogin yes
+            PasswordAuthentication yes
+            PubkeyAuthentication yes
+
+            # Ajustes obrigatórios para funcionar em PRoot sem erros
+            UsePAM no
+            StrictModes no
+
+            # Manter a ligação ativa e evitar quedas
+            ClientAliveInterval 60
+            ClientAliveCountMax 3
+
+            # Suporte para transferência de ficheiros (SFTP/SCP)
+            Subsystem sftp internal-sftp
+        """.trimIndent() + "\n"
+
         const val BUFFER_SIZE = 64 * 1024
     }
 }
