@@ -1,0 +1,43 @@
+package com.mdfpva.asl.presentation.terminal
+
+import com.mdfpva.asl.domain.model.DistroCatalog
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class TerminalRuntimeRegistryTest {
+
+    @Test
+    fun `keeps separate runtimes per distro`() {
+        val createdIds = mutableListOf<String>()
+        val registry = TerminalRuntimeRegistry<Any> { distroId ->
+            createdIds += distroId
+            Any()
+        }
+
+        val debian = registry.getOrCreate(DistroCatalog.debian.id)
+        val ubuntu = registry.getOrCreate(DistroCatalog.ubuntu.id)
+
+        assertNotSame(debian, ubuntu)
+        assertEquals(listOf("debian", "ubuntu"), createdIds)
+        assertSame(debian, registry.getOrCreate(DistroCatalog.debian.id))
+        assertEquals(listOf("debian", "ubuntu"), createdIds)
+
+        assertSame(ubuntu, registry.remove(DistroCatalog.ubuntu.id))
+        assertNull(registry[DistroCatalog.ubuntu.id])
+        assertSame(debian, registry[DistroCatalog.debian.id])
+
+        val remaining = registry.clear()
+        assertEquals(listOf(debian), remaining)
+        assertNull(registry[DistroCatalog.debian.id])
+    }
+
+    @Test
+    fun `assigns distinct notification ids to catalog distros`() {
+        val ids = DistroCatalog.all.map { terminalNotificationId(it.id) }
+
+        assertEquals(DistroCatalog.all.size, ids.toSet().size)
+    }
+}

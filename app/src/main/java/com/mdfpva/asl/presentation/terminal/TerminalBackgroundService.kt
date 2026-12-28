@@ -14,9 +14,11 @@ import com.mdfpva.asl.AslApplication
 import com.mdfpva.asl.MainActivity
 import com.mdfpva.asl.R
 import com.mdfpva.asl.core.network.PortForwardExposure
+import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.DistroCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,47 +32,43 @@ class TerminalBackgroundService : Service() {
 
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var runtime: TerminalRuntime
+    private val runtimes = TerminalRuntimeRegistry<TerminalRuntime> { distroId ->
+        TerminalRuntime(container)
+    }
+    private val runtimeJobs = mutableMapOf<String, Job>()
+    private val backgroundDistros = linkedSetOf<String>()
+    private val shownNotificationIds = mutableSetOf<Int>()
     private var foreground = false
+    private var foregroundNotificationId: Int? = null
+
+    private val container get() = (application as AslApplication).container
 
     override fun onCreate() {
         super.onCreate()
-        val container = (application as AslApplication).container
-        runtime = TerminalRuntime(container)
         createNotificationChannel()
-        serviceScope.launch {
-            runtime.uiState
-                .map { it.portForwards }
-                .distinctUntilChanged()
-                .collect {
-                    if (foreground) {
-                        getSystemService(NotificationManager::class.java)
-                            .notify(NOTIFICATION_ID, buildNotification())
-                    }
-                }
-        }
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val distroId = intent?.getStringExtra(EXTRA_DISTRO_ID) ?: return START_NOT_STICKY
+        when (intent.action) {
             ACTION_ENABLE_BACKGROUND -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
-                foreground = true
+                val distro = DistroCatalog.byId(distroId) ?: return START_NOT_STICKY
+                val runtime = runtimeFor(distro)
                 runtime.setKeepInBackground(true)
+                backgroundDistros.add(distro.id)
+                syncNotifications()
             }
             ACTION_DISABLE_BACKGROUND -> {
-                runtime.setKeepInBackground(false)
-                foreground = false
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
+                runtimes[distroId]?.setKeepInBackground(false)
+                backgroundDistros.remove(distroId)
+                syncNotifications()
+                if (backgroundDistros.isEmpty()) stopSelf()
             }
             ACTION_STOP_SESSION -> {
-                runtime.stop()
-                foreground = false
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
+                stopRuntime(distroId)
+                if (backgroundDistros.isEmpty()) stopSelf()
             }
         }
         return START_NOT_STICKY
@@ -78,15 +76,92 @@ class TerminalBackgroundService : Service() {
 
     override fun onDestroy() {
         serviceScope.cancel()
-        runtime.stop()
+        val manager = getSystemService(NotificationManager::class.java)
+        shownNotificationIds.forEach(manager::cancel)
+        shownNotificationIds.clear()
+        runtimes.clear().forEach(TerminalRuntime::stop)
+        runtimeJobs.clear()
+        backgroundDistros.clear()
+        foreground = false
+        foregroundNotificationId = null
         super.onDestroy()
     }
 
-    fun runtime(): TerminalRuntime = runtime
+    fun runtimeFor(distro: Distro): TerminalRuntime {
+        val existing = runtimes[distro.id]
+        if (existing != null) return existing
+        val runtime = runtimes.getOrCreate(distro.id)
+        runtimeJobs.remove(distro.id)?.cancel()
+        runtimeJobs[distro.id] = serviceScope.launch {
+            runtime.uiState
+                .map { it.portForwards }
+                .distinctUntilChanged()
+                .collect { syncNotifications() }
+        }
+        return runtime
+    }
 
-    private fun buildNotification(): Notification {
-        val state = runtime.uiState.value
-        val distro = runtime.distroId()?.let(DistroCatalog::byId)
+    /**
+     * Called when a terminal screen is closed. Background-enabled sessions stay
+     * alive; foreground-only sessions are stopped so their process is not left
+     * orphaned.
+     */
+    fun releaseRuntime(distroId: String) {
+        if (backgroundDistros.contains(distroId)) return
+        val runtime = runtimes[distroId] ?: return
+        if (runtime.uiState.value.keepInBackground) return
+        stopRuntime(distroId)
+        if (backgroundDistros.isEmpty() && !foreground) stopSelf()
+    }
+
+    private fun stopRuntime(distroId: String) {
+        backgroundDistros.remove(distroId)
+        runtimeJobs.remove(distroId)?.cancel()
+        runtimes.remove(distroId)?.stop()
+        syncNotifications()
+    }
+
+    private fun syncNotifications() {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (backgroundDistros.isEmpty()) {
+            if (foreground) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                foreground = false
+                foregroundNotificationId = null
+            }
+            shownNotificationIds.forEach(manager::cancel)
+            shownNotificationIds.clear()
+            return
+        }
+
+        val primaryDistroId = backgroundDistros.first()
+        val primaryNotificationId = terminalNotificationId(primaryDistroId)
+        val primaryNotification = buildNotification(primaryDistroId)
+        if (!foreground || foregroundNotificationId != primaryNotificationId) {
+            startForeground(primaryNotificationId, primaryNotification)
+            foreground = true
+            foregroundNotificationId = primaryNotificationId
+        } else {
+            manager.notify(primaryNotificationId, primaryNotification)
+        }
+        shownNotificationIds.add(primaryNotificationId)
+
+        backgroundDistros.drop(1).forEach { distroId ->
+            val notificationId = terminalNotificationId(distroId)
+            manager.notify(notificationId, buildNotification(distroId))
+            shownNotificationIds.add(notificationId)
+        }
+
+        val activeNotificationIds = backgroundDistros.mapTo(mutableSetOf(), ::terminalNotificationId)
+        val staleNotificationIds = shownNotificationIds - activeNotificationIds
+        staleNotificationIds.forEach(manager::cancel)
+        shownNotificationIds.removeAll(staleNotificationIds)
+    }
+
+    private fun buildNotification(distroId: String): Notification {
+        val runtime = runtimes[distroId]
+        val state = runtime?.uiState?.value ?: TerminalUiState()
+        val distro = DistroCatalog.byId(distroId)
         val distroName = distro?.displayName ?: getString(R.string.app_name)
         val forwardCount = state.portForwards.size
         val networkCount = state.portForwards.count {
@@ -107,20 +182,22 @@ class TerminalBackgroundService : Service() {
             }
             "Android ${rule.hostPort} → Linux ${rule.guestPort} ($exposure)"
         }
+        val slot = terminalSlot(distroId)
         val openIntent = Intent(this, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_OPEN_TERMINAL_DISTRO, runtime.distroId())
+            .putExtra(MainActivity.EXTRA_OPEN_TERMINAL_DISTRO, distroId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val openPendingIntent = PendingIntent.getActivity(
             this,
-            OPEN_REQUEST_CODE,
+            OPEN_REQUEST_CODE_BASE + slot,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stopIntent = Intent(this, TerminalBackgroundService::class.java)
             .setAction(ACTION_STOP_SESSION)
+            .putExtra(EXTRA_DISTRO_ID, distroId)
         val stopPendingIntent = PendingIntent.getService(
             this,
-            STOP_REQUEST_CODE,
+            STOP_REQUEST_CODE_BASE + slot,
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -158,10 +235,10 @@ class TerminalBackgroundService : Service() {
         const val ACTION_ENABLE_BACKGROUND = "com.mdfpva.asl.action.ENABLE_TERMINAL_BACKGROUND"
         const val ACTION_DISABLE_BACKGROUND = "com.mdfpva.asl.action.DISABLE_TERMINAL_BACKGROUND"
         const val ACTION_STOP_SESSION = "com.mdfpva.asl.action.STOP_TERMINAL_SESSION"
+        const val EXTRA_DISTRO_ID = "com.mdfpva.asl.extra.TERMINAL_DISTRO_ID"
 
         private const val CHANNEL_ID = "terminal_background"
-        private const val NOTIFICATION_ID = 7301
-        private const val OPEN_REQUEST_CODE = 7302
-        private const val STOP_REQUEST_CODE = 7303
+        private const val OPEN_REQUEST_CODE_BASE = 7400
+        private const val STOP_REQUEST_CODE_BASE = 7500
     }
 }

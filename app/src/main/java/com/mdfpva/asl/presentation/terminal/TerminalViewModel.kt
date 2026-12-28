@@ -47,6 +47,7 @@ class TerminalViewModel(
     val uiState: StateFlow<TerminalUiState> = _uiState.asStateFlow()
 
     private var service: TerminalBackgroundService? = null
+    private var runtime: TerminalRuntime? = null
     private var stateJob: Job? = null
     private var isBound = false
 
@@ -54,11 +55,12 @@ class TerminalViewModel(
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val connectedService = (binder as? TerminalBackgroundService.LocalBinder)?.service() ?: return
             service = connectedService
-            val runtime = connectedService.runtime()
-            runtime.start(distro)
+            val connectedRuntime = connectedService.runtimeFor(distro)
+            runtime = connectedRuntime
+            connectedRuntime.start(distro)
             stateJob?.cancel()
             stateJob = viewModelScope.launch {
-                runtime.uiState.collect { _uiState.value = it }
+                connectedRuntime.uiState.collect { _uiState.value = it }
             }
         }
 
@@ -66,6 +68,7 @@ class TerminalViewModel(
             stateJob?.cancel()
             stateJob = null
             service = null
+            runtime = null
             _uiState.value = _uiState.value.copy(
                 isRunning = false,
                 error = "The background terminal service disconnected.",
@@ -87,22 +90,22 @@ class TerminalViewModel(
         }
     }
 
-    fun sendInput(text: String) = service?.runtime()?.sendInput(text) ?: Unit
-    fun sendCtrlC() = service?.runtime()?.sendCtrlC() ?: Unit
-    fun sendTab() = service?.runtime()?.sendTab() ?: Unit
-    fun sendEscape() = service?.runtime()?.sendEscape() ?: Unit
-    fun resize(rows: Int, cols: Int) = service?.runtime()?.resize(rows, cols) ?: Unit
+    fun sendInput(text: String) = runtime?.sendInput(text) ?: Unit
+    fun sendCtrlC() = runtime?.sendCtrlC() ?: Unit
+    fun sendTab() = runtime?.sendTab() ?: Unit
+    fun sendEscape() = runtime?.sendEscape() ?: Unit
+    fun resize(rows: Int, cols: Int) = runtime?.resize(rows, cols) ?: Unit
 
     fun startPortForward(guestPort: Int, hostPort: Int, exposure: PortForwardExposure) {
-        service?.runtime()?.startPortForward(guestPort, hostPort, exposure)
+        runtime?.startPortForward(guestPort, hostPort, exposure)
     }
 
     fun stopPortForward(id: String) {
-        service?.runtime()?.stopPortForward(id)
+        runtime?.stopPortForward(id)
     }
 
     fun clearPortForwardError() {
-        service?.runtime()?.clearPortForwardError()
+        runtime?.clearPortForwardError()
     }
 
     fun setKeepInBackground(enabled: Boolean) {
@@ -111,7 +114,9 @@ class TerminalViewModel(
         } else {
             TerminalBackgroundService.ACTION_DISABLE_BACKGROUND
         }
-        val intent = Intent(context, TerminalBackgroundService::class.java).setAction(action)
+        val intent = Intent(context, TerminalBackgroundService::class.java)
+            .setAction(action)
+            .putExtra(TerminalBackgroundService.EXTRA_DISTRO_ID, distro.id)
         if (enabled) {
             context.startForegroundService(intent)
         } else {
@@ -121,6 +126,10 @@ class TerminalViewModel(
 
     override fun onCleared() {
         stateJob?.cancel()
+        stateJob = null
+        service?.releaseRuntime(distro.id)
+        service = null
+        runtime = null
         if (isBound) {
             context.unbindService(connection)
             isBound = false
