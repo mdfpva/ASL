@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -55,7 +56,7 @@ import com.mdfpva.asl.presentation.distrostore.DistroStoreViewModel
 import com.mdfpva.asl.presentation.terminal.TerminalScreen
 import com.mdfpva.asl.presentation.terminal.TerminalViewModel
 
-private object Routes {
+internal object Routes {
     const val STORE = "store"
     const val EXPLORER = "explorer"
     const val TERMINAL = "terminal/{distroId}"
@@ -67,6 +68,41 @@ private object Routes {
     fun terminal(distroId: String): String = "terminal/$distroId"
     fun files(distroId: String): String = "files/$distroId"
     fun phoneFiles(treeUri: String): String = "phone-files/${Uri.encode(treeUri)}"
+}
+
+internal enum class TerminalNavigationAction {
+    STAY,
+    REPLACE,
+    OPEN,
+}
+
+internal fun terminalNavigationAction(
+    currentRoute: String?,
+    currentDistroId: String?,
+    requestedDistroId: String,
+): TerminalNavigationAction = when {
+    currentRoute != Routes.TERMINAL -> TerminalNavigationAction.OPEN
+    currentDistroId == requestedDistroId -> TerminalNavigationAction.STAY
+    else -> TerminalNavigationAction.REPLACE
+}
+
+private fun NavHostController.navigateToTerminal(distroId: String) {
+    val currentEntry = currentBackStackEntry
+    when (
+        terminalNavigationAction(
+            currentRoute = currentEntry?.destination?.route,
+            currentDistroId = currentEntry?.arguments?.getString(Routes.TERMINAL_ARG),
+            requestedDistroId = distroId,
+        )
+    ) {
+        TerminalNavigationAction.STAY -> Unit
+        TerminalNavigationAction.REPLACE -> navigate(Routes.terminal(distroId)) {
+            popUpTo(requireNotNull(currentEntry).destination.id) { inclusive = true }
+        }
+        TerminalNavigationAction.OPEN -> navigate(Routes.terminal(distroId)) {
+            launchSingleTop = true
+        }
+    }
 }
 
 @Composable
@@ -81,9 +117,7 @@ fun AslApp(
     LaunchedEffect(requestedTerminalDistro) {
         val distroId = requestedTerminalDistro ?: return@LaunchedEffect
         if (DistroCatalog.byId(distroId) != null) {
-            navController.navigate(Routes.terminal(distroId)) {
-                launchSingleTop = true
-            }
+            navController.navigateToTerminal(distroId)
         }
         onTerminalNavigationHandled(distroId)
     }
@@ -110,7 +144,7 @@ fun AslApp(
                     navController.navigate(Routes.files(distro.id)) { launchSingleTop = true }
                 },
                 onOpenTerminal = { distro ->
-                    navController.navigate(Routes.terminal(distro.id)) { launchSingleTop = true }
+                    navController.navigateToTerminal(distro.id)
                 },
                 onOpenStore = {
                     navController.navigate(Routes.STORE) { launchSingleTop = true }
@@ -129,9 +163,7 @@ fun AslApp(
                 storeViewModel.events.collect { event ->
                     when (event) {
                         is DistroStoreViewModel.StoreEvent.OpenTerminal -> {
-                            navController.navigate(Routes.terminal(event.distroId)) {
-                                launchSingleTop = true
-                            }
+                            navController.navigateToTerminal(event.distroId)
                         }
                     }
                 }
@@ -141,7 +173,7 @@ fun AslApp(
                 uiState = uiState,
                 onInstallClick = storeViewModel::onInstallClick,
                 onOpenTerminalClick = { distroId ->
-                    navController.navigate(Routes.terminal(distroId)) { launchSingleTop = true }
+                    navController.navigateToTerminal(distroId)
                 },
                 onUninstallClick = storeViewModel::onUninstallClick,
                 onBrowseFilesClick = { distroId ->
@@ -160,6 +192,7 @@ fun AslApp(
             val distro = distroId?.let { DistroCatalog.byId(it) } ?: DistroCatalog.alpine
             val context = LocalContext.current
             val terminalViewModel: TerminalViewModel = viewModel(
+                key = "terminal:${distro.id}",
                 factory = TerminalViewModel.factory(context.applicationContext, distro),
             )
             val uiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
