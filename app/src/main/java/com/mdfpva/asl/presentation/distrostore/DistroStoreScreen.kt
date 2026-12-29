@@ -134,6 +134,12 @@ fun DistroStoreScreen(
                         "This app includes PRoot, which is separately licensed under GPL-2.0. " +
                             "See third_party/proot/COPYING and the source repository for notices.",
                     )
+                    Text(
+                        "PRoot uses talloc, licensed under LGPL-3.0-or-later, and " +
+                            "libandroid-shmem, licensed under BSD-3-Clause. Their source, " +
+                            "license texts, and build scripts are in the source repository " +
+                            "under third_party/.",
+                    )
                 }
             },
             confirmButton = {

@@ -18,6 +18,15 @@ ASL is a native Android app for choosing and running Linux distributions
     per-distro terminal buffers until explicit **Clear**, a more visible key bar
     with working **Alt** and **Super** modifiers, and **Select all** in
     selection actions.
+- F-Droid and Google Play readiness (not yet submitted to either store):
+  - all native libraries and shims are compiled from checked-in sources by
+    `scripts/build-native-libs.sh`, wired into Gradle as `buildNativeLibs`;
+  - the `standard` flavor keeps optional all-files access and APK handoff for
+    GitHub Releases/F-Droid, while the `play` flavor omits the restricted
+    `MANAGE_EXTERNAL_STORAGE` and `REQUEST_INSTALL_PACKAGES` permissions and
+    disables the related UI;
+  - privacy policy, Play checklist, fastlane metadata, and signed AAB build
+    support are documented under `docs/` and the release workflow.
 - For future changes, do not bump, publish, or push until the user confirms
   testing and explicitly asks for a release.
 - Investigating graphical Linux environment support is a separate, larger
@@ -49,6 +58,8 @@ ASL is a native Android app for choosing and running Linux distributions
   `MANAGE_EXTERNAL_STORAGE` only as an explicit opt-in for shared storage and
   real-path PRoot bind mounts; it never exposes other apps' private data or
   Android system partitions. SAF URIs cannot be passed to PRoot as host paths.
+  This opt-in exists only in the `standard` flavor; the `play` flavor never
+  requests it and keeps SAF folders plus app-private storage.
 
 ## Architecture
 
@@ -79,14 +90,25 @@ com.mdfpva.asl/
 Additional project paths:
 
 - `app/src/main/cpp/`: `pty_shim.c`, `linkfix.c`, `apkprootfix.c`.
-- `app/src/main/assets/`: prebuilt `liblinkfix.aarch64.so` and
-  `libapkprootfix.aarch64.so` copied into the APK.
-- `app/src/main/jniLibs/arm64-v8a/`: PRoot, loader, talloc, android-shmem, and
-  `libpty_shim.so` extracted by Android for execution.
-- `scripts/`: native-shim and local-release build scripts.
-- `docs/PUBLISHING.md`: release signing, GitHub Actions, and F-Droid checklist.
-- `docs/SECURITY.md`: permissions, debug signing, native payloads, and why
-  debug test APKs can fail security/Play Protect scans.
+- `app/src/standard/`: manifest permissions and feature flags for the full
+  GitHub/F-Droid build (`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`).
+- `app/src/play/`: feature flags for the Play flavor (restricted permissions
+  omitted, shared-storage and APK-handoff features disabled).
+- `third_party/`: checked-in sources and licenses for PRoot `src/`
+  (GPL-2.0), talloc (LGPL-3.0-or-later), and libandroid-shmem (BSD-3-Clause).
+- `app/build/generated/native/` (build output, not checked in): generated
+  `jniLibs/arm64-v8a/` for PRoot, loader, talloc, android-shmem, and
+  `libpty_shim.so`, plus `assets/` for `liblinkfix.aarch64.so` and
+  `libapkprootfix.aarch64.so`.
+- `scripts/`: `build-native-libs.sh` (all native artifacts), compatibility
+  wrappers, and local-release build scripts.
+- `docs/PUBLISHING.md`: release signing, GitHub Actions, F-Droid checklist,
+  and fdroiddata recipe notes.
+- `docs/PLAY.md`: Google Play flavor, AAB signing, declarations, and store
+  submission checklist.
+- `docs/PRIVACY.md`: Google Play privacy policy text.
+- `docs/SECURITY.md`: permissions, debug signing, native payloads, flavor
+  differences, and why debug test APKs can fail security/Play Protect scans.
 
 ### Layer responsibilities
 
@@ -148,8 +170,9 @@ proot \
 - Alpine's minirootfs includes BusyBox; use `/bin/sh` by default, and
   `/bin/bash -l` for Debian/Ubuntu.
 - `-0` enables PRoot's fake-root behavior inside the container.
-- PRoot and its loader are bundled under `jniLibs/arm64-v8a`; see
-  `third_party/proot/README.md`.
+- PRoot and its loader are compiled from `third_party/proot/src/` by
+  `scripts/build-native-libs.sh` into `libproot.so`/`libproot_loader.so`; see
+  `third_party/proot/README.md`. Gradle runs the script before packaging.
 - The process environment includes `PROOT_TMP_DIR`, `PROOT_LOADER`,
   `HOME=/root`, `TERM=xterm-256color`, and a clean `PATH`.
 - Bind-mount destinations must exist inside the rootfs.
@@ -178,9 +201,12 @@ proot \
 - Both shims are installed idempotently by `prepareRootfs()` (and therefore by
   `ensurePrepared()` when a distro is opened), repairing older installations
   without reinstalling or touching user configuration.
-- Rebuild native shims after editing their C sources:
-  `scripts/build-pty-shim.sh`, `scripts/build-linkfix.sh` (requires guest glibc
-  headers; see the script), and `scripts/build-apkprootfix.sh` (self-contained).
+- Rebuild native libraries/shims after editing C or third-party sources:
+  `bash scripts/build-native-libs.sh` (Gradle also does this automatically).
+  `build-pty-shim.sh`, `build-linkfix.sh`, and `build-apkprootfix.sh` are
+  compatibility wrappers around the same script. `linkfix.c` is now
+  self-contained aarch64 glibc-ABI code (no guest headers), and `apkprootfix.c`
+  remains self-contained musl-compatible code.
 
 ### Distro Store and rootfs
 
@@ -263,15 +289,17 @@ proot \
 
 ### Security and scanner warnings
 
-- Debug test APKs are debuggable, signed with a local debug key, request
-  sensitive permissions (`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`,
-  foreground-service and notification permissions), and download/execute Linux
-  user space through PRoot. Play Protect and other scanners can flag them.
+- Debug test APKs are debuggable, signed with a local debug key,
+  execute downloaded Linux user space through PRoot, and request
+  foreground-service and notification permissions. `standard` debug builds
+  also request `MANAGE_EXTERNAL_STORAGE` and `REQUEST_INSTALL_PACKAGES`; `play`
+  builds omit those two restricted permissions and hide/disable their features.
+  Play Protect and other scanners can flag debug APKs.
 - This is expected for debug builds and is not evidence of malicious code, but
   it is not a guarantee of safety. See `docs/SECURITY.md` for the full
-  explanation, verification commands, debug-vs-release differences, and safe
-  Play Protect testing procedure. Keep that explanation explicit when
-  documenting test APK delivery.
+  explanation, verification commands, debug-vs-release differences, flavor
+  comparison, and safe Play Protect testing procedure. Keep that explanation
+  explicit when documenting test APK delivery.
 
 ### Build environment
 
@@ -280,6 +308,10 @@ proot \
 - JDK 17; Gradle 9.9.4.
 - Android SDK packages: `platforms;android-37.2` and
   `build-tools;37.0.0`.
+- Android NDK `30.0.16248370` is used in CI/F-Droid; the native build script
+  falls back to Termux clang targeting `aarch64-linux-android26` when no NDK
+  is installed locally.
+- Distribution flavors: `standard` (GitHub/F-Droid) and `play` (Google Play).
 - In Termux/aarch64, use the native `aapt2` through
   `android.aapt2FromMavenOverride=$PREFIX/bin/aapt2`.
 - Project Gradle settings limit memory usage for Android/Termux.
@@ -304,31 +336,31 @@ proot \
 ### Useful commands
 
 ```bash
-# Run unit tests and build the debug APK (reliable in Termux)
-ANDROID_HOME="$HOME/android-sdk" gradle :app:testDebugUnitTest :app:assembleDebug \
+# Run unit tests and build both debug flavors (reliable in Termux)
+ANDROID_HOME="$HOME/android-sdk" gradle \
+  :app:testStandardDebugUnitTest :app:testPlayDebugUnitTest \
+  :app:assembleStandardDebug :app:assemblePlayDebug \
   --no-daemon --console=plain
 
-# Build the debug APK and copy it to Android Downloads
+# Build the standard debug APK and copy it to Android Downloads
 make apk
 
-# Run unit tests and build/copy the debug APK
+# Run standard unit tests and build/copy the debug APK
 make verify
 
-# Run the unit tests only
-gradle :app:testDebugUnitTest --no-daemon --console=plain
+# Run the standard unit tests only
+gradle :app:testStandardDebugUnitTest --no-daemon --console=plain
 
-# Rebuild the PTY shim after editing its C source
-bash scripts/build-pty-shim.sh
+# Rebuild all native libraries and compatibility shims from source
+bash scripts/build-native-libs.sh
 
-# Rebuild glibc hard-link compatibility after editing linkfix.c
-bash scripts/build-linkfix.sh
-
-# Rebuild Alpine apk-tools PRoot compatibility after editing apkprootfix.c
-bash scripts/build-apkprootfix.sh
+# Build signed release standard APK and Play AAB when signing env vars are set
+gradle :app:assembleStandardRelease :app:bundlePlayRelease \
+  --no-daemon --console=plain
 ```
 
 `Makefile` reads `versionName` from `app/build.gradle.kts` for the versioned
-debug APK filename in Android Downloads.
+debug APK filename in Android Downloads and builds the `standard` flavor.
 
 ### Delivery workflow
 
@@ -352,6 +384,8 @@ debug APK filename in Android Downloads.
 - PRoot adds overhead, and large downloads, extraction, and builds can be slow.
 - Access to shared Android storage is limited by Android's storage model.
 - The app currently targets arm64-v8a.
+- The `play` flavor has no shared-storage all-files access, persistent real-path
+  binds, or APK handoff; SAF folders and app-private storage remain available.
 - Graphical Linux environments are not supported yet and need diagnosis before
   implementation.
 - The terminal persists only the main buffer, not the live PTY or alternate
@@ -385,11 +419,26 @@ debug APK filename in Android Downloads.
 4. **Graphics investigation:** diagnose a concrete failed graphical-environment
    attempt before designing a supported approach; keep it separate from the
    terminal usability pass.
-5. **Advanced:** graphical Linux applications, distro marketplace, and
+5. **Cheap server direction:** make an inexpensive Android phone or tablet easy
+   to operate as a headless Linux server: guided SSH onboarding and key setup,
+   reliable background sessions for `sshd` and user services, clear local-network
+   exposure and firewall guidance, persistent storage/bind defaults, battery and
+   foreground-service expectations, and simple status/start/stop controls.
+   Keep it rootless and PRoot-based, and document Android background limits.
+6. **TV/desktop direction:** research and design large-screen use on Android TV,
+   tablets in desktop mode, and external displays: D-pad/remote focus
+   navigation, keyboard/mouse support, scalable terminal layout and multi-window
+   behavior, and a desktop-style launcher. Graphical Linux support remains a
+   separate feasibility track.
+7. **Advanced:** graphical Linux applications, distro marketplace, and
    container backup/restore.
-6. **Publishing:** validate persistent signing secrets and publish a signed
-   GitHub Release when requested. F-Droid still requires complete native
-   sources, a reproducible build, and a `fdroiddata` build recipe.
+8. **Publishing:** validate persistent signing secrets and publish a signed
+   GitHub Release when requested. F-Droid readiness now includes complete
+   native sources, source-built libraries, license notices, and a reproducible
+   offline build; submitting the `fdroiddata` recipe remains. Google Play
+   readiness includes the `play` flavor, signed AAB build path, privacy policy,
+   and submission checklist in `docs/PLAY.md`; store submission still requires
+   user confirmation and Play Console/store assets.
 
 ### File manager direction
 
@@ -405,5 +454,7 @@ debug APK filename in Android Downloads.
   permissions beyond the explicit all-files opt-in. Explain Android's access
   limits and that SAF-only grants cannot be live PRoot bind sources.
 
-The original app code is licensed under `AGPL-3.0-or-later`. Bundled PRoot
-remains separately licensed under `GPL-2.0`; preserve its license and notices.
+The original app code is licensed under `AGPL-3.0-or-later`. Bundled PRoot is
+separately licensed under `GPL-2.0`, talloc under `LGPL-3.0-or-later`, and
+libandroid-shmem under `BSD-3-Clause`; preserve their source, licenses, and
+notices.

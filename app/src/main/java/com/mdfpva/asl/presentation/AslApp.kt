@@ -42,6 +42,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mdfpva.asl.AppContainer
+import com.mdfpva.asl.R
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.core.file.looksLikeUtf8Text
 import com.mdfpva.asl.core.file.mimeLookupExtension
@@ -377,6 +378,14 @@ fun AslApp(
 
 private fun openWith(context: Context, uri: Uri, displayName: String) {
     if (displayName.endsWith(".apk", ignoreCase = true)) {
+        if (!context.resources.getBoolean(R.bool.feature_apk_handoff)) {
+            Toast.makeText(
+                context,
+                "Installing APKs from the file manager is not available in this build.",
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {

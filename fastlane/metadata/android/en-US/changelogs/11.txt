@@ -1,0 +1,7 @@
+ASL 0.6.0
+• Per-distro background sessions with notifications and Stop session
+• Independent terminals and notification-driven switching
+• SSH defaults for new distros
+• Automatic package-index refresh on install
+• Alpine apk-tools PRoot compatibility fix
+• High-contrast terminal/theme colors, persisted buffers until Clear, Alt/Super modifiers, and Select all

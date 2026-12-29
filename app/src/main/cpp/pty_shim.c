@@ -1,19 +1,19 @@
 /*
- * pty_shim.c — ponte JNI mínima para criar um PTY e lançar um processo
- * (o PRoot) com stdin/stdout/stderr ligados ao terminal.
+ * pty_shim.c — minimal JNI bridge to create a PTY and launch a process
+ * (PRoot) with stdin/stdout/stderr attached to the terminal.
  *
- * API exposta (classe Kotlin com.mdfpva.asl.core.terminal.PtyNative):
- *   IntArray createSubprocess(argv, envp, cwd, rows, cols) -> [pid, masterFd] ou [-1, -1]
- *   int readBytes(fd, buffer)            -> bytes lidos (>0), 0/-1 no fim
- *   int writeBytes(fd, data, off, len)   -> bytes escritos ou -1
- *   int setWindowSize(fd, rows, cols)    -> 0 ou -1
+ * Exposed API (Kotlin class com.mdfpva.asl.core.terminal.PtyNative):
+ *   IntArray createSubprocess(argv, envp, cwd, rows, cols) -> [pid, masterFd] or [-1, -1]
+ *   int readBytes(fd, buffer)            -> bytes read (>0), 0/-1 at end
+ *   int writeBytes(fd, data, off, len)   -> bytes written or -1
+ *   int setWindowSize(fd, rows, cols)    -> 0 or -1
  *   void closeFd(fd)
- *   int waitForPid(pid)                  -> código de saída (128+sig se sinalizado)
- *   int killPid(pid, signal)             -> 0 ou -1
+ *   int waitForPid(pid)                  -> exit code (128+sig if signaled)
+ *   int killPid(pid, signal)             -> 0 or -1
  *
- * Nota: depois do fork() o processo filho só usa funções async-signal-safe
+ * Note: after fork(), the child only uses async-signal-safe functions
  * (close, setsid, open, ioctl, dup2, chdir, sigaction, sigprocmask, execve,
- * write, _exit) — o pai já preparou os arrays argv/envp antes do fork.
+ * write, _exit); the parent has already prepared argv/envp before forking.
  */
 
 #define _GNU_SOURCE
@@ -123,7 +123,7 @@ JNIEXPORT jintArray JNICALL JNI_FN(createSubprocess)(
                             close(errpipe[1]);
                             pid = -1;
                         } else if (pid == 0) {
-                            /* ---- processo filho: apenas syscalls async-signal-safe ---- */
+                            /* ---- child process: async-signal-safe calls only ---- */
                             close(errpipe[0]);
                             close(master);
                             setsid();
@@ -156,7 +156,7 @@ JNIEXPORT jintArray JNICALL JNI_FN(createSubprocess)(
                             (void)!write(errpipe[1], &e, sizeof(e));
                             _exit(127);
                         } else {
-                            /* ---- pai ---- */
+                            /* ---- parent ---- */
                             close(errpipe[1]);
                             int childErrno = 0;
                             ssize_t n;

@@ -44,29 +44,34 @@ that debug builds pass every security scan.
 
 ### 3. Sensitive Android permissions
 
-The manifest declares the permissions below. Their presence increases the
+The manifests declare the permissions below. Their presence increases the
 scanner risk score and must be understood before installing:
 
-| Permission | Why ASL requests it | User control and scope |
-| --- | --- | --- |
-| `INTERNET` | Downloads verified rootfs archives, permits package managers and user commands to use the network, and supports TCP port forwarding. | Normal permission; required for the app's core functions. |
-| `MANAGE_EXTERNAL_STORAGE` | Optional opt-in for the file explorer and persistent PRoot bind mounts that need real shared-storage paths. SAF-selected folders and app-private storage work without it. | Granted explicitly by the user in Android Settings ("All files access"). It exposes shared internal/removable storage when Android allows it, not other apps' private data or protected system partitions. This is a restricted permission for store distribution. |
-| `REQUEST_INSTALL_PACKAGES` | Lets the file explorer hand an APK to Android's system package installer ("Open with"/install flow). | Android still asks the user to confirm each installation; ASL cannot install packages silently. |
-| `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps a user-requested terminal session and its TCP port forwards alive while ASL is in the background. | Used only when the user enables **Background: On**; an ongoing notification is shown and **Stop session** ends it. The manifest declares the `specialUse` subtype. |
-| `POST_NOTIFICATIONS` | Displays the foreground-service notification on Android 13+. | Runtime permission requested only when background mode is enabled. |
+| Permission | Flavor | Why ASL requests it | User control and scope |
+| --- | --- | --- | --- |
+| `INTERNET` | both | Downloads verified rootfs archives, permits package managers and user commands to use the network, and supports TCP port forwarding. | Normal permission; required for the app's core functions. |
+| `MANAGE_EXTERNAL_STORAGE` | `standard` only | Optional opt-in for the file explorer and persistent PRoot bind mounts that need real shared-storage paths. SAF-selected folders and app-private storage work without it. | Granted explicitly by the user in Android Settings ("All files access"). It exposes shared internal/removable storage when Android allows it, not other apps' private data or protected system partitions. This is a restricted permission for store distribution; the `play` flavor omits it and hides the feature. |
+| `REQUEST_INSTALL_PACKAGES` | `standard` only | Lets the file explorer hand an APK to Android's system package installer ("Open with"/install flow). | Android still asks the user to confirm each installation; ASL cannot install packages silently. The `play` flavor omits it and disables APK handoff. |
+| `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE` | both | Keeps a user-requested terminal session and its TCP port forwards alive while ASL is in the background. | Used only when the user enables **Background: On**; an ongoing notification is shown and **Stop session** ends it. The manifest declares the `specialUse` subtype; Google Play requires a matching declaration in Play Console. |
+| `POST_NOTIFICATIONS` | both | Displays the foreground-service notification on Android 13+. | Runtime permission requested only when background mode is enabled. |
 
 Store policies (especially Google Play) restrict or require declarations for
 `MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, and special-use
-foreground services. F-Droid or self-distribution has different review rules,
-but those permissions still make scanners more cautious.
+foreground services. The `play` flavor removes the two restricted storage/
+package-install permissions, while `standard` remains the GitHub/F-Droid build
+with the opt-in shared-storage and APK-handoff features. F-Droid or
+self-distribution has different review rules, but permissions still make
+scanners more cautious.
 
 ### 4. Native executables and download/execute behaviour
 
-- The APK bundles ARM64 ELF binaries: PRoot, its loader, talloc,
+- The APK contains ARM64 ELF binaries: PRoot, its loader, talloc,
   android-shmem, the PTY JNI shim, and compatibility shims
-  (`liblinkfix.aarch64.so`, `libapkprootfix.aarch64.so`). It also executes
-  shell, package managers, and other Linux user-space programs after
-  extracting a rootfs.
+  (`liblinkfix.aarch64.so`, `libapkprootfix.aarch64.so`). They are compiled at
+  build time from the checked-in sources in `third_party/` and
+  `app/src/main/cpp/`; no prebuilt ELF binaries are stored in the repository.
+  The app also executes shell, package managers, and other Linux user-space
+  programs after extracting a rootfs.
 - At runtime ASL downloads Alpine, Ubuntu, or Debian rootfs archives from the
   official URLs listed in `DistroCatalog`, checks their SHA-256 before
   extraction, and runs them inside a PRoot fake root (`-0`).
@@ -86,14 +91,14 @@ Verify the source, commit, file hash, signer, and permissions before installing.
 
 ## Debug test builds vs release builds
 
-| Property | Debug test APK | Release APK |
+| Property | Debug test APK | Release APK / AAB |
 | --- | --- | --- |
-| Build type | `debug` | `release` |
+| Build type | `debug` (`standard` flavor for `make apk`) | `release` (`standard` APK for GitHub/F-Droid, `play` AAB for Google Play) |
 | `android:debuggable` | `true` | `false` |
-| Signer | Local debug key (currently `CN=FreeCode Debug`) | Persistent project release key from GitHub Actions secrets |
-| Checksum | Reported with each test handoff | Published as `SHA256SUMS` with the GitHub Release |
-| Distribution | Manual side-load for testing | GitHub Release / store distribution |
-| Expected scanner behaviour | High chance of Play Protect warning/block | Lower risk than debug, but still sideloaded/unknown until established; sensitive permissions remain |
+| Signer | Local debug key (currently `CN=FreeCode Debug`) | Persistent project release/upload key from GitHub Actions secrets; Play App Signing re-signs Play installs with Google's key |
+| Checksum | Reported with each test handoff | Published as `SHA256SUMS` with the GitHub Release/artifact |
+| Distribution | Manual side-load for testing | GitHub Release / F-Droid / Google Play |
+| Expected scanner behaviour | High chance of Play Protect warning/block | Lower risk than debug, but sideloaded builds remain unknown until established; `standard` still requests restricted permissions, `play` does not |
 
 Important:
 
@@ -103,10 +108,13 @@ Important:
   production releases.
 - A release build removes the debuggable flag and uses a stable signing
   identity, but **no build is guaranteed to pass every scanner**. Store
-  publication additionally requires policy compliance for restricted
-  permissions.
+  publication additionally requires policy compliance; the `play` flavor avoids
+  the `MANAGE_EXTERNAL_STORAGE` and `REQUEST_INSTALL_PACKAGES` restricted
+  permissions and disables those features at runtime.
 - F-Droid builds and signs independently from source with F-Droid's key; it
-  will not update over a GitHub-signed APK either.
+  will not update over a GitHub-signed APK. Google Play App Signing re-signs
+  Play installs with Google's app-signing key, so Play builds cannot update
+  over GitHub/F-Droid builds either; uninstall first when switching channels.
 
 ## Verify a test APK before installing
 

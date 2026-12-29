@@ -9,7 +9,10 @@ terminal** implemented with a JNI shim in C.
 > APK signing, permissions, and security-scanner warnings:
 > [`docs/SECURITY.md`](docs/SECURITY.md)
 >
-> Release and F-Droid process: [`docs/PUBLISHING.md`](docs/PUBLISHING.md)
+> Release, F-Droid and Google Play process: [`docs/PUBLISHING.md`](docs/PUBLISHING.md),
+> [`docs/PLAY.md`](docs/PLAY.md)
+>
+> Privacy policy: [`docs/PRIVACY.md`](docs/PRIVACY.md)
 
 ## Sponsor
 
@@ -25,8 +28,13 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   on install, the Alpine `apk` compatibility fix, high-contrast terminal/theme
   colors, persistent per-distro terminal buffers until **Clear**, a more
   visible key bar with **Alt**/**Super** modifiers, and **Select all**.
+- Distribution readiness: all bundled native libraries and compatibility shims
+  are compiled from checked-in sources at build time (no prebuilt ELF files).
+  The `standard` flavor is for GitHub Releases/F-Droid and the `play` flavor
+  omits Google Play restricted permissions; neither store submission has been
+  published yet.
 - See the roadmap in [`agents.md`](agents.md) for the next development
-  priorities.
+  priorities, including the cheap-server and TV/desktop directions.
 
 ## Features
 
@@ -136,6 +144,18 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   `Extracting`, `RefreshingPackageIndexes`, `Ready`, `ReadyWithWarning`, and
   `Error`; terminal screen with colored rendering, cursor, port-forward dialog,
   and background toggle.
+- **Distribution flavors**:
+  - `standard` (GitHub Releases and F-Droid): includes optional all-files
+    access and APK handoff to Android's package installer.
+  - `play` (Google Play): does not request `MANAGE_EXTERNAL_STORAGE` or
+    `REQUEST_INSTALL_PACKAGES`; SAF-granted folders and app-private storage
+    remain available, while shared-storage access and APK handoff UI are
+    hidden or disabled.
+- **Native code from source**: PRoot, its loader, talloc, libandroid-shmem,
+  `libpty_shim.so`, `liblinkfix.aarch64.so`, and `libapkprootfix.aarch64.so`
+  are built by `scripts/build-native-libs.sh`, which Gradle runs before
+  packaging. The script uses Android NDK `30.0.16248370` when available and
+  falls back to Termux clang targeting `aarch64-linux-android26`.
 
 ## Project structure
 
@@ -161,43 +181,54 @@ app/src/main/java/com/mdfpva/asl/
   AppContainer.kt    Manual dependency injection + AslApplication
 app/src/main/cpp/    pty_shim.c, linkfix.c (glibc hard-link compatibility),
                      apkprootfix.c (Alpine apk-tools/PRoot compatibility)
-app/src/main/assets/ liblinkfix.aarch64.so, libapkprootfix.aarch64.so
-app/src/main/jniLibs/arm64-v8a/  libproot*.so, libtalloc.so,
-                                 libandroid-shmem.so, libpty_shim.so
-scripts/             build-pty-shim.sh, build-linkfix.sh,
-                     build-apkprootfix.sh, build-local-release-apk.sh
-third_party/proot/   PRoot provenance, patches, license (GPL-2.0), and binaries
-docs/                PUBLISHING.md, SECURITY.md
+app/src/standard/    full-build manifest permissions and feature flags
+app/src/play/        Play flavor feature flags (restricted permissions omitted)
+scripts/             build-native-libs.sh (all native artifacts),
+                     wrapper scripts, build-local-release-apk.sh
+third_party/         PRoot (GPL-2.0, src/), talloc (LGPL-3.0-or-later),
+                     libandroid-shmem (BSD-3-Clause); provenance and licenses
+docs/                PUBLISHING.md, PLAY.md, PRIVACY.md, SECURITY.md
 ```
+
+Native libraries and assets are generated into `app/build/generated/native/`
+at build time; no prebuilt binaries are checked in.
 
 ## Build
 
 Requirements: JDK 17, Gradle 9.9.4, Android SDK in `~/android-sdk`
-(`platforms;android-37.2`, `build-tools;37.0.0`), Termux clang to rebuild native
-shims, and `$JAVA_HOME` pointing to the JDK.
+(`platforms;android-37.2`, `build-tools;37.0.0`), and either Android NDK
+`30.0.16248370` (CI/F-Droid) or Termux clang for the local aarch64 fallback.
+`$JAVA_HOME` must point to the JDK.
 
 ```bash
-# Unit tests + debug APK (recommended on Termux, low-memory safe)
-ANDROID_HOME="$HOME/android-sdk" gradle :app:testDebugUnitTest :app:assembleDebug \
+# Unit tests for both flavors + debug APKs (recommended on Termux, low-memory safe)
+ANDROID_HOME="$HOME/android-sdk" gradle \
+  :app:testStandardDebugUnitTest :app:testPlayDebugUnitTest \
+  :app:assembleStandardDebug :app:assemblePlayDebug \
   --no-daemon --console=plain
 
-# Build/copy the versioned debug APK to Downloads (Makefile reads versionName)
+# Build/copy the versioned standard debug APK to Downloads
+# (Makefile reads versionName from app/build.gradle.kts)
 make apk
 
-# Unit tests + build/copy of the debug APK
+# Unit tests + build/copy of the standard debug APK
 make verify
 
 # Open the versioned APK in the Android installer (Termux)
 make open
 
 # Manual install helper
-cp app/build/outputs/apk/debug/app-debug.apk /storage/emulated/0/Download/asl-debug.apk
+cp app/build/outputs/apk/standard/debug/app-standard-debug.apk \
+  /storage/emulated/0/Download/asl-debug.apk
 termux-open /storage/emulated/0/Download/asl-debug.apk
 
-# Rebuild native shims after editing their C sources
+# Build all native artifacts directly (normally Gradle does this automatically)
+bash scripts/build-native-libs.sh
+
+# Compatibility wrappers for the old per-shim scripts
 bash scripts/build-pty-shim.sh
-bash scripts/build-linkfix.sh      # requires guest glibc headers; see script
-bash scripts/build-apkprootfix.sh  # no guest sysroot required
+bash scripts/build-linkfix.sh
+bash scripts/build-apkprootfix.sh
 ```
 
 `gradle.properties` is tuned for low-memory devices (`-Xmx1536m`, 768 MB
@@ -208,32 +239,38 @@ before installing or sharing them.
 ## Security and scanner warnings
 
 Development test APKs intentionally use a local debug signing key and
-`android:debuggable="true"`, and the app requests sensitive permissions
-(`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, foreground-service
-permissions, notification permission) and executes downloaded Linux user space
-via PRoot. Play Protect and other scanners can therefore report a debug test
-APK as harmful/unknown. That is **not** evidence of malware, but it is also
-not a guarantee of safety. The full explanation, verification commands, debug
-vs release differences, and safe Play Protect testing procedure are in
-[`docs/SECURITY.md`](docs/SECURITY.md).
+`android:debuggable="true"`, and execute downloaded Linux user space via PRoot.
+The `standard` build also requests optional restricted permissions
+(`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`); the `play` flavor
+omits them and disables the related UI. Both flavors request foreground-service
+and notification permissions. Play Protect and other scanners can therefore
+report a debug test APK as harmful/unknown. That is **not** evidence of malware,
+but it is also not a guarantee of safety. The full explanation, verification
+commands, debug vs release differences, flavor comparison, and safe Play
+Protect testing procedure are in [`docs/SECURITY.md`](docs/SECURITY.md).
 
-Release builds are not debuggable and are signed with the persistent GitHub
-Actions release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
+Release builds are not debuggable and are signed with the persistent project
+release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## Publishing
 
 - GitHub Releases: see [`docs/PUBLISHING.md`](docs/PUBLISHING.md). `v*` tags
-  run tests and publish a signed release APK with a `SHA256SUMS` file; a
-  persistent key must be configured in GitHub Actions secrets.
-- F-Droid: initial metadata is in `fastlane/metadata/android/en-US/`. Original
-  code is licensed AGPL-3.0-or-later (see `LICENSE`). Before submission, all
-  bundled native binaries must be rebuilt/audited from source and a
-  reproducible build prepared.
+  run both flavors' tests, publish a signed `standard` release APK and a signed
+  `play` AAB with a `SHA256SUMS` file; a persistent key must be configured in
+  GitHub Actions secrets.
+- F-Droid: `standard` flavor; metadata is in `fastlane/metadata/android/en-US/`.
+  Original code is AGPL-3.0-or-later (see `LICENSE`); bundled native sources and
+  licenses are in `third_party/`. The build is generated from source and a
+  sample `fdroiddata` recipe is documented in [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
+- Google Play: `play` flavor; build/signing steps, declarations, and store
+  checklist are in [`docs/PLAY.md`](docs/PLAY.md). Privacy policy text is in
+  [`docs/PRIVACY.md`](docs/PRIVACY.md). Store submission is not automated.
 
 ## Tests
 
-- JVM unit tests: `gradle :app:testDebugUnitTest` — 117 test methods across 20
-  files covering `FileMimeType`, `TcpPortForwarder`, `ProotCommandBuilder`,
+- JVM unit tests: `gradle :app:testStandardDebugUnitTest
+  :app:testPlayDebugUnitTest` — 117 test methods per flavor across 20 files
+  covering `FileMimeType`, `TcpPortForwarder`, `ProotCommandBuilder`,
   `RootfsCompression`, `RootfsExtractor`, `RootfsFileBrowser`, `RootfsPaths`,
   `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`, `TerminalPalette`,
   `TerminalHistoryStore`, `TerminalSnapshotCodec`, `TerminalUiColors`,
@@ -245,8 +282,12 @@ Actions release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## Credits and licenses
 
-- PRoot/Termux binaries (`third_party/proot/`) — GPL-2.0; see
+- PRoot (Termux fork, `third_party/proot/`) — GPL-2.0; built from source; see
   `third_party/proot/COPYING` and `third_party/proot/README.md`.
+- talloc (`third_party/talloc/`) — LGPL-3.0-or-later; built from source; see
+  `third_party/talloc/LICENSE` and `third_party/talloc/README.md`.
+- libandroid-shmem (`third_party/libandroid-shmem/`) — BSD-3-Clause; built from
+  source; see `third_party/libandroid-shmem/LICENSE`.
 - Alpine Linux minirootfs — Alpine Linux Development Team.
 - Ubuntu Base rootfs — Canonical Ltd. (`cdimage.ubuntu.com`).
 - Debian rootfs — `termux/proot-distro` project (GPL-2.0).

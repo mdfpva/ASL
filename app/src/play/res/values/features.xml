@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Play build: restricted permissions are not requested. -->
+    <bool name="feature_all_files_access">false</bool>
+    <bool name="feature_apk_handoff">false</bool>
+</resources>

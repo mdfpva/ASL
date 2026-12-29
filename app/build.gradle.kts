@@ -18,6 +18,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // "standard" is the full F-Droid/GitHub build (optional all-files access
+    // and APK handoff). "play" omits Google Play restricted permissions and
+    // disables those two optional features.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+        }
+        create("play") {
+            dimension = "distribution"
+        }
+    }
+
     val releaseStoreFile = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
     val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
     val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
@@ -75,6 +88,37 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+val generatedNativeDir = layout.buildDirectory.dir("generated/native").get().asFile
+
+val buildNativeLibs by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Builds bundled native libraries and shims from checked-in sources."
+    inputs.dir(file("src/main/cpp"))
+    inputs.dir(file("../third_party"))
+    inputs.file(file("../scripts/build-native-libs.sh"))
+    outputs.dir(generatedNativeDir)
+    workingDir = rootProject.projectDir
+    executable = "bash"
+    args = listOf(file("../scripts/build-native-libs.sh").absolutePath)
+    environment("ASL_NATIVE_OUT", generatedNativeDir.absolutePath)
+    environment("ASL_JAVA_HOME", System.getProperty("java.home").orEmpty())
+    // ANDROID_HOME/ANDROID_NDK* are inherited for NDK discovery on CI/F-Droid.
+}
+
+android.sourceSets.getByName("main") {
+    jniLibs.srcDir(File(generatedNativeDir, "jniLibs"))
+    assets.srcDir(File(generatedNativeDir, "assets"))
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildNativeLibs)
+}
+tasks.configureEach {
+    if (name.startsWith("merge") && (name.endsWith("JniLibFolders") || name.endsWith("Assets"))) {
+        dependsOn(buildNativeLibs)
     }
 }
 

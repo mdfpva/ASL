@@ -3,9 +3,10 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KEYSTORE="$PROJECT_DIR/.android/asl-release.p12"
-APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+APK="$PROJECT_DIR/app/build/outputs/apk/standard/release/app-standard-release.apk"
 DOWNLOAD_DIR="$HOME/storage/downloads"
-DOWNLOAD_APK="$DOWNLOAD_DIR/ASL-file-browser-test.apk"
+VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' "$PROJECT_DIR/app/build.gradle.kts")"
+DOWNLOAD_APK="$DOWNLOAD_DIR/ASL-v${VERSION}-release-test.apk"
 
 if [[ ! -f "$KEYSTORE" ]]; then
     echo "Release keystore not found: $KEYSTORE" >&2
@@ -39,7 +40,7 @@ if ! keytool -list \
 fi
 
 cd "$PROJECT_DIR"
-gradle :app:assembleRelease --no-daemon --console=plain
+gradle :app:assembleStandardRelease --no-daemon --console=plain
 
 if [[ ! -f "$APK" ]]; then
     echo "Release APK was not created: $APK" >&2

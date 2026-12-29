@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.mdfpva.asl.R
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,8 @@ class ExplorerFileOperations(
 ) {
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
+    private val allFilesAccessSupported =
+        appContext.resources.getBoolean(R.bool.feature_all_files_access)
     private val _clipboard = MutableStateFlow<ExplorerClipboard?>(null)
     val clipboard: StateFlow<ExplorerClipboard?> = _clipboard.asStateFlow()
 
@@ -318,7 +321,10 @@ class ExplorerFileOperations(
     }
 
     private fun checkedSharedFile(uri: String): File {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !Environment.isExternalStorageManager()) {
+        if (!allFilesAccessSupported ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            !Environment.isExternalStorageManager()
+        ) {
             throw IOException("Shared-storage permission is not enabled.")
         }
         val target = File(Uri.parse(uri).path ?: "").canonicalFile

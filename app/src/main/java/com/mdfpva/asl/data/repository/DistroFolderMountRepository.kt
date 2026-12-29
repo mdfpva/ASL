@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.Build
 import android.os.storage.StorageManager
+import com.mdfpva.asl.R
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import java.io.File
@@ -26,9 +27,11 @@ class DistroFolderMountRepository(
     private val distros: DistroRepository,
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val allFilesAccessSupported =
+        context.applicationContext.resources.getBoolean(R.bool.feature_all_files_access)
 
     @Synchronized
-    fun all(): List<DistroFolderMount> = preferences.all.mapNotNull { (key, value) ->
+    fun all(): List<DistroFolderMount> = if (!allFilesAccessSupported) emptyList() else preferences.all.mapNotNull { (key, value) ->
         val distroId = key.substringBefore('|', "")
         val guestPath = key.substringAfter('|', "")
         val hostPath = value as? String ?: return@mapNotNull null

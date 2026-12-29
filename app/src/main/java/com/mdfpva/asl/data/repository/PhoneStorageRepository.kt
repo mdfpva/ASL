@@ -9,6 +9,7 @@ import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.database.Cursor
 import androidx.documentfile.provider.DocumentFile
+import com.mdfpva.asl.R
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -35,6 +36,8 @@ class PhoneStorageRepository(context: Context) {
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val allFilesAccessSupported =
+        appContext.resources.getBoolean(R.bool.feature_all_files_access)
 
     fun grantedRoots(): List<PhoneStorageRoot> = storedUris()
         .mapNotNull { uriString -> rootInfo(uriString) }
@@ -289,7 +292,9 @@ class PhoneStorageRepository(context: Context) {
         FILE_URI_PREFIX + directory.absolutePath
 
     private fun hasAllFilesAccess(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+        allFilesAccessSupported &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            Environment.isExternalStorageManager()
 
     private fun readBounded(input: java.io.InputStream): ByteArray {
         val output = ByteArrayOutputStream()

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: Unit tests
+    name: Unit tests and debug builds
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -27,19 +27,43 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Install Android SDK and NDK packages
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.9.4"
 
-      - name: Run unit tests
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain
+      - name: Run unit tests and build both flavors
+        run: >-
+          gradle :app:testStandardDebugUnitTest :app:testPlayDebugUnitTest
+          :app:assembleStandardDebug :app:assemblePlayDebug
+          --no-daemon --console=plain
+
+      - name: Verify native payload and flavor permissions
+        run: |
+          set -euo pipefail
+          AAPT2="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/37.0.0/aapt2"
+          STANDARD="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
+          PLAY="app/build/outputs/apk/play/debug/app-play-debug.apk"
+          for apk in "$STANDARD" "$PLAY"; do
+            listing="$(unzip -Z1 "$apk")"
+            grep -qx 'lib/arm64-v8a/libproot.so' <<<"$listing"
+            grep -qx 'assets/liblinkfix.aarch64.so' <<<"$listing"
+            grep -qx 'assets/libapkprootfix.aarch64.so' <<<"$listing"
+          done
+          standard_permissions="$("$AAPT2" dump permissions "$STANDARD")"
+          play_permissions="$("$AAPT2" dump permissions "$PLAY")"
+          grep -q 'MANAGE_EXTERNAL_STORAGE' <<<"$standard_permissions"
+          grep -q 'REQUEST_INSTALL_PACKAGES' <<<"$standard_permissions"
+          if grep -qE 'MANAGE_EXTERNAL_STORAGE|REQUEST_INSTALL_PACKAGES' <<<"$play_permissions"; then
+            echo "::error::Play flavor must not request restricted storage or package-install permissions."
+            exit 1
+          fi
 
   release:
-    name: Build and publish signed APK
+    name: Build and publish signed APK and Play bundle
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
     runs-on: ubuntu-latest
@@ -58,8 +82,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Install Android SDK and NDK packages
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -79,20 +103,32 @@ jobs:
           fi
           echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
-      - name: Build signed release APK
+      - name: Build signed release APK and Play bundle
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon --console=plain
+        run: >-
+          gradle :app:assembleStandardRelease :app:bundlePlayRelease
+          --no-daemon --console=plain
+
+      - name: Verify signed artifacts
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/standard/release/app-standard-release.apk"
+          AAB="app/build/outputs/bundle/playRelease/app-play-release.aab"
+          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/37.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          jarsigner -verify "$AAB" >/dev/null
 
       - name: Prepare release assets and checksums
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/release/app-release.apk "release-assets/ASL-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk "release-assets/ASL-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "release-assets/ASL-${GITHUB_REF_NAME}-play.aab"
           cd release-assets
-          sha256sum *.apk > SHA256SUMS
+          sha256sum *.apk *.aab > SHA256SUMS
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -100,4 +136,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/*.apk
+            release-assets/*.aab
             release-assets/SHA256SUMS

@@ -1,2 +1,2 @@
-# Regras ProGuard/R8 específicas da app.
-# (O MVP ainda não ativa minificação.)
+# App-specific ProGuard/R8 rules.
+# (The MVP does not enable minification yet.)

@@ -7,8 +7,10 @@ Features:
 • Persist terminal content until an explicit Clear, and copy all text with Select all.
 • Resize the terminal and zoom with pinch gestures.
 • Use Ctrl, Alt and Super modifiers from the special-key bar.
+• Forward TCP ports from your device or local network to a Linux distribution.
+• Browse installed Linux distributions alongside Android folders you grant through the system file picker; preview, copy, rename and delete files.
 • Access the app's shared Android files from Linux at ~/storage.
 
 Distributions and root filesystems are downloaded by the app when you choose
 to install them. Linux packages installed later are managed by each distro's
-own package manager.
+own package manager. No ads, no accounts and no analytics.

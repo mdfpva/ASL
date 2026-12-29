@@ -33,11 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.mdfpva.asl.R
 import com.mdfpva.asl.data.repository.PhoneStorageRoot
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.DistroCatalog
@@ -57,6 +59,9 @@ fun ExplorerHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val allFilesAccessSupported = LocalContext.current.resources.getBoolean(
+        R.bool.feature_all_files_access,
+    )
     DisposableEffect(lifecycleOwner, onRefresh) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) onRefresh()
@@ -148,35 +153,37 @@ fun ExplorerHomeScreen(
                 }
                 item(key = "add-phone-folder") {
                     Column {
-                        OutlinedButton(
-                            onClick = {
-                                if (hasAllFilesAccess()) {
-                                    onRefresh()
-                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    allFilesSettings.launch(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                            Uri.parse("package:com.mdfpva.asl"),
-                                        ),
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (hasAllFilesAccess()) {
-                                    "Shared storage access enabled"
-                                } else {
-                                    "Allow access to shared storage"
+                        if (allFilesAccessSupported) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (allFilesAccessSupported && hasAllFilesAccess()) {
+                                        onRefresh()
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                        allFilesSettings.launch(
+                                            Intent(
+                                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                Uri.parse("package:com.mdfpva.asl"),
+                                            ),
+                                        )
+                                    }
                                 },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    if (allFilesAccessSupported && hasAllFilesAccess()) {
+                                        "Shared storage access enabled"
+                                    } else {
+                                        "Allow access to shared storage"
+                                    },
+                                )
+                            }
+                            Text(
+                                "Optional Android special access. It covers shared internal and removable storage when Android exposes them—not other apps’ private data or Android system files.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                             )
                         }
-                        Text(
-                            "Optional Android special access. It covers shared internal and removable storage when Android exposes them—not other apps’ private data or Android system files.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                        )
                         OutlinedButton(
                             onClick = { folderPicker.launch(null) },
                             modifier = Modifier.fillMaxWidth(),

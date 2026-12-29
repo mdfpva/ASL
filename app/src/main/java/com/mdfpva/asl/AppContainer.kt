@@ -63,7 +63,10 @@ class AppContainer(context: Context) {
                     .map { it.hostDirectory to it.guestDirectory }
             },
             androidStorageDirectory = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+                if (appContext.resources.getBoolean(R.bool.feature_all_files_access) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    Environment.isExternalStorageManager()
+                ) {
                     Environment.getExternalStorageDirectory()
                 } else {
                     androidStorageDir

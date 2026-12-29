@@ -11,16 +11,89 @@
  * expected link count while that lock exists. This preserves shadow-utils'
  * lock protocol without pretending that arbitrary copied files are hard links.
  *
- * Build with scripts/build-linkfix.sh (see that script's header).
+ * This library is loaded by glibc guest processes, so it deliberately avoids
+ * Bionic headers and has no DT_NEEDED entry. It targets the aarch64 Linux
+ * syscall ABI and resolves glibc symbols (syscall, open, read, ...) at load
+ * time from the guest process. Build with scripts/build-native-libs.sh (or
+ * scripts/build-linkfix.sh) using the Android NDK or Termux clang.
  */
 
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <sys/stat.h>
-#include <sys/syscall.h>
-#include <string.h>
-#include <unistd.h>
+#if !defined(__aarch64__)
+#error "linkfix.c targets aarch64 Linux"
+#endif
+
+typedef unsigned long size_t;
+typedef long ssize_t;
+typedef unsigned int mode_t;
+
+extern long syscall(long number, ...);
+extern int *__errno_location(void);
+extern size_t strlen(const char *s);
+extern int strcmp(const char *a, const char *b);
+extern void *memcpy(void *dst, const void *src, size_t count);
+extern int open(const char *path, int flags, ...);
+extern ssize_t read(int fd, void *buffer, size_t count);
+extern ssize_t write(int fd, const void *buffer, size_t count);
+extern int close(int fd);
+extern ssize_t readlink(const char *path, char *buffer, size_t size);
+extern int symlink(const char *target, const char *linkpath);
+extern int fchmod(int fd, mode_t mode);
+
+#define errno (*__errno_location())
+
+/* aarch64 Linux syscall numbers and open/fcntl/stat constants. */
+#define SYS_unlinkat 35
+#define SYS_linkat 37
+#define SYS_newfstatat 79
+
+#define AT_FDCWD (-100)
+#define AT_SYMLINK_NOFOLLOW 0x100
+#define AT_SYMLINK_FOLLOW 0x400
+
+#define O_RDONLY 0
+#define O_WRONLY 1
+#define O_CREAT 0100
+#define O_EXCL 0200
+#define O_CLOEXEC 02000000
+
+#define EPERM 1
+#define EINTR 4
+#define EACCES 13
+#define EXDEV 18
+#define ENOSYS 38
+#define EOPNOTSUPP 95
+
+#define S_IFMT 0170000
+#define S_IFDIR 0040000
+#define S_IFLNK 0120000
+#define S_ISDIR(mode) (((mode) & S_IFMT) == S_IFDIR)
+#define S_ISLNK(mode) (((mode) & S_IFMT) == S_IFLNK)
+
+#define PATH_MAX 4096
+
+/* Matches glibc's aarch64 struct stat (the Linux asm-generic layout). */
+struct stat {
+    unsigned long st_dev;
+    unsigned long st_ino;
+    unsigned int st_mode;
+    unsigned int st_nlink;
+    unsigned int st_uid;
+    unsigned int st_gid;
+    unsigned long st_rdev;
+    unsigned long __pad1;
+    long st_size;
+    int st_blksize;
+    int __pad2;
+    long st_blocks;
+    long st_atime;
+    unsigned long st_atime_nsec;
+    long st_mtime;
+    unsigned long st_mtime_nsec;
+    long st_ctime;
+    unsigned long st_ctime_nsec;
+    unsigned int __unused4;
+    unsigned int __unused5;
+};
 
 #define MAX_FAKE_LOCKS 32
 
@@ -119,7 +192,7 @@ static int copy_file(const char *src, const char *dst, int follow) {
         return -1;
     }
     if (S_ISLNK(st.st_mode)) {
-        char target[4096];
+        char target[PATH_MAX];
         ssize_t len = readlink(src, target, sizeof(target) - 1);
         if (len < 0) {
             return -1;
