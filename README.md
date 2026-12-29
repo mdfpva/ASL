@@ -13,15 +13,14 @@ terminal** implemented with a JNI shim in C.
 
 ## Status
 
-- Published release: **v0.5.3** (versionCode 10, versionName `0.5.3`).
-- The `main` branch contains unreleased changes after v0.5.3: per-distro
-  background terminal sessions and notifications, SSH defaults for new distros,
-  automatic package-index refresh on install, the Alpine `apk` compatibility
-  fix, high-contrast terminal colors, persistent per-distro terminal buffers
-  until **Clear**, a more visible key bar with **Alt**/**Super** modifiers, and
-  **Select all** selection action.
-- The version has **not** been bumped for a new release yet. See the roadmap in
-  [`agents.md`](agents.md) for the next development priorities.
+- Release: **v0.6.0** (versionCode 11, versionName `0.6.0`).
+- Highlights since v0.5.3: per-distro background terminal sessions and
+  notifications, SSH defaults for new distros, automatic package-index refresh
+  on install, the Alpine `apk` compatibility fix, high-contrast terminal/theme
+  colors, persistent per-distro terminal buffers until **Clear**, a more
+  visible key bar with **Alt**/**Super** modifiers, and **Select all**.
+- See the roadmap in [`agents.md`](agents.md) for the next development
+  priorities.
 
 ## Features
 

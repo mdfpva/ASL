@@ -7,8 +7,8 @@ ASL is a native Android app for choosing and running Linux distributions
 
 ### Current status
 
-- Latest published release: **v0.5.3** (versionCode 10, versionName `0.5.3`).
-- Unreleased local commits after v0.5.3 add:
+- Latest release: **v0.6.0** (versionCode 11, versionName `0.6.0`).
+- Release v0.6.0 includes:
   - optional per-distro background terminal sessions and notifications;
   - independent terminal sessions per distro and notification-driven switching;
   - SSH server defaults for newly installed distros;
@@ -18,8 +18,8 @@ ASL is a native Android app for choosing and running Linux distributions
     per-distro terminal buffers until explicit **Clear**, a more visible key bar
     with working **Alt** and **Super** modifiers, and **Select all** in
     selection actions.
-- The version is **not** bumped for a new release. Do not bump, publish, or push
-  until the user confirms testing and explicitly asks for it.
+- For future changes, do not bump, publish, or push until the user confirms
+  testing and explicitly asks for a release.
 - Investigating graphical Linux environment support is a separate, larger
   follow-up that first needs concrete failure details.
 
@@ -376,20 +376,18 @@ debug APK filename in Android Downloads.
 2. **Release `v0.5.3`:** unified privacy-first file explorer (installed distro
    roots beside user-granted Android folders, external editing, APK handoff,
    persistent binds) and TCP port forwarding MVP are implemented.
-3. **Post-`v0.5.3` reliability work (unreleased):** optional background
-   terminal with port forwards, per-distro sessions and notification switching,
-   SSH defaults for new installs, automatic package-index refresh, and the
-   Alpine `apk` PRoot fix.
-4. **Terminal usability pass (unreleased):** high-contrast colors, persisted
-   terminal content until an explicit **Clear**, a more visible key bar with
-   working **Alt** and **Super** modifiers, and **Select all** are implemented
-   locally.
-5. **Graphics investigation:** diagnose a concrete failed graphical-environment
+3. **Release `v0.6.0`:** background terminal sessions and port forwards,
+   per-distro sessions and notification switching, SSH defaults for new
+   installs, automatic package-index refresh, the Alpine `apk` PRoot fix, and
+   the terminal usability pass (high-contrast colors, persisted terminal
+   content until an explicit **Clear**, a more visible key bar with working
+   **Alt** and **Super** modifiers, and **Select all**) are implemented.
+4. **Graphics investigation:** diagnose a concrete failed graphical-environment
    attempt before designing a supported approach; keep it separate from the
    terminal usability pass.
-6. **Advanced:** graphical Linux applications, distro marketplace, and
+5. **Advanced:** graphical Linux applications, distro marketplace, and
    container backup/restore.
-7. **Publishing:** validate persistent signing secrets and publish a signed
+6. **Publishing:** validate persistent signing secrets and publish a signed
    GitHub Release when requested. F-Droid still requires complete native
    sources, a reproducible build, and a `fdroiddata` build recipe.
 
