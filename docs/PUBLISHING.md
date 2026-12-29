@@ -165,13 +165,14 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    Check that `app/build/outputs/apk/standard/release/` contains the unsigned
    APK, inspect native ELF dependencies with `readelf -d`, and repeat the clean
    build to compare hashes of the generated native libraries/APK. The native
-   build fixes `SOURCE_DATE_EPOCH=0`, omits build IDs, strips outputs, and maps
-   source paths with `-ffile-prefix-map` for reproducibility. Locally validated
-   on 2026-12-29 with the Termux clang fallback: two clean native builds from
-   separate work directories produced bit-identical SHA-256 values for all
-   seven native artifacts, matching Gradle's `buildNativeLibs` outputs. F-Droid
-   also builds and signs its own APK with F-Droid's key; it cannot update over
-   a GitHub-signed APK (uninstall first).
+   build defaults `SOURCE_DATE_EPOCH` to 0, omits build IDs, strips outputs,
+   and maps source paths with `-ffile-prefix-map` for reproducibility. Locally
+   validated on 2026-12-29 with the Termux clang fallback and the NDK 30
+   headers: clean native builds from separate work directories produced
+   bit-identical SHA-256 values for all seven native artifacts. With `Binaries`
+   and `AllowedAPKSigningKeys` in the F-Droid recipe, F-Droid verifies the
+   reproducible build against the signed GitHub release APK and keeps the
+   developer's signature (users can switch between GitHub and F-Droid builds).
 5. **Submit to `fdroiddata`:** the store texts and version changelog are in
    `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`,
    `full_description.txt`, `changelogs/<versionCode>.txt`). Add store graphics
@@ -194,17 +195,20 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
 
    RepoType: git
    Repo: https://github.com/mdfpva/ASL.git
+   Binaries: https://github.com/mdfpva/ASL/releases/download/v%v/ASL-v%v.apk
 
    Builds:
      - versionName: 0.6.1
        versionCode: 12
-       commit: <full 40-character commit hash of the v0.6.1 tag>
+       commit: d3789c4e4f0596cfe9995d61718cd9102bc7d01d
        prebuild:
          - sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
        ndk: 30.0.16248370
        gradle:
          - standard
        output: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
+
+   AllowedAPKSigningKeys: 0f749f957903d978cb8723bb3e7d5804ad490a7632b682f0349d2f3355e7c73c
 
    AutoUpdateMode: Version
    UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
@@ -213,7 +217,10 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    CurrentVersionCode: 12
    ```
 
-   Use `git rev-list -n 1 v0.6.1` for the full commit hash. For future releases,
+   Use `git rev-list -n 1 v0.6.1` for the full commit hash. The
+   `AllowedAPKSigningKeys` value is the SHA-256 of the release signing
+   certificate (from `apksigner verify --print-certs`); rotate it only if the
+   signing key changes. For future releases,
    replace the version codes/names/tag, hash, and add
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the
    `standard` flavor (not `play`) for F-Droid. The `standard` flavor
