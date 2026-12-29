@@ -23,7 +23,10 @@ ASL is a native Android app for choosing and running Linux distributions
     selection actions.
 - F-Droid [MR !64888](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64888)
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
-  public development remains active. Google Play has not been submitted.
+  public development remains active.
+- Google Play Console account created (user confirmed). **Production blocked**
+  as of 2026-12-29. No Play submission confirmed. See the release checks below
+  and `docs/PLAY.md` for evidence and outstanding work.
 - F-Droid and Google Play readiness:
   - all native libraries and shims are compiled from checked-in sources by
     `scripts/build-native-libs.sh`, wired into Gradle as `buildNativeLibs`;
@@ -368,6 +371,34 @@ gradle :app:assembleStandardRelease :app:bundlePlayRelease \
 
 `Makefile` reads `versionName` from `app/build.gradle.kts` for the versioned
 debug APK filename in Android Downloads and builds the `standard` flavor.
+
+### Google Play release checks
+
+Recheck these items for each candidate. Record the version code, AAB SHA-256,
+date, test results and outstanding issues in `docs/PLAY.md`. Keep a check open
+until verified. A signed bundle alone does not establish Play eligibility.
+
+- [ ] Resolve the Google Play executable-download policy for native rootfs
+  binaries and subsequent package installs. PRoot runs native code. Do not
+  assume the VM/interpreter exception applies. Preserve the rootless `standard`
+  flavor when addressing Play-specific requirements.
+- [ ] Limit Play delivery to `arm64-v8a`. Inspect the final AAB and Play device
+  catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
+- [ ] Make the privacy policy accessible in the app and at a public HTTPS
+  URL. Reconcile Android backup, terminal history, automatic package-index
+  refresh and third-party network requests with the policy and Data safety.
+- [ ] Run both flavors' tests and debug builds plus `:app:lintPlayRelease`.
+  After explicit release authorization, verify the exact signed `playRelease`
+  AAB with `bundletool validate`, `dump manifest`, `dump config`, `jarsigner`
+  and `keytool`. Check the current target API, version code, upload certificate,
+  permissions, extracted native libraries and 16 KB ELF alignment.
+- [ ] Confirm account verification, package availability, signing identity,
+  contact email, listing assets, app content forms and `specialUse` service
+  declaration with a demonstration video. Check the Console for testing rules.
+- [ ] With authorization, test Play-delivered splits on arm64 devices with
+  4 KB and 16 KB pages. Check all distros, PTY, background stop/resume,
+  forwarding, SAF, restricted feature gates and upgrades without data loss.
+  Review pre-launch reports and confirm production access before rollout.
 
 ### Delivery workflow
 

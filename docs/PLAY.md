@@ -4,6 +4,33 @@ ASL is **not submitted to Google Play yet**. This document prepares the
 technical build and the Play Console declarations. Do not upload or roll out a
 release until the user confirms testing and explicitly asks for it.
 
+## Assessment — 2026-12-29: blocked for production
+
+The user confirmed account creation. Account verification, app registration,
+Play App Signing and testing status have not been independently verified.
+
+Inspected the existing `ASL-v0.6.1-play.aab` (code 12, SHA-256
+`471a9e27552c7ed9c4a30833cea1fb3de57e097d80a8d12e7aeefcccb423e146`).
+`SHA256SUMS` matched and bundletool 1.18.3 validation passed. The merged
+manifest has the expected package, minimum API 26, [target API 36](https://support.google.com/googleplay/android-developer/answer/11926878),
+`extractNativeLibs=true`, the `specialUse` subtype and neither restricted
+permission listed below. All 11 packaged ELF files have 16 KB LOAD alignment.
+This does not test the loader or downloaded distributions on 16 KB devices.
+Both debug builds succeeded and each flavor's test report had 117 passing tests.
+
+`jarsigner` verified the archive but warned about inconsistent entry signing
+between `JarFile` and `JarInputStream`. The manifest is the last ZIP entry,
+which prevents streaming verification from reading it first. No duplicate
+names were present and `JarFile` verified all 268 payload entries. Confirm
+acceptance in Play Console. The certificate SHA-256 is
+`0f749f957903d978cb8723bb3e7d5804ad490a7632b682f0349d2f3355e7c73c`;
+compare it with the intended upload certificate.
+
+**Device compatibility:** only `arm64-v8a` contains the Linux runtime.
+`armeabi-v7a`, `x86` and `x86_64` contain only `libandroidx.graphics.path.so`.
+Restrict Play ABI packaging to `arm64-v8a` and verify the resulting splits
+and Play device catalog before distribution.
+
 ## Play build flavor
 
 The `play` flavor is the only variant suitable for Google Play:
@@ -66,10 +93,9 @@ re-signs releases with the Play app-signing key:
 
 - The Play-installed app is signed by Google's app-signing key, not the upload
   key directly.
-- Play builds therefore cannot be installed as updates over GitHub/F-Droid
-  builds signed with the upload/F-Droid key, even though the package name is
-  the same. Switching distribution channels requires uninstalling first, which
-  removes app data and installed Linux distributions.
+- Decide on the app-signing identity before enrollment. A different signing
+  identity can prevent updates over GitHub installations. Back up distributions
+  before uninstalling; uninstalling deletes private app data.
 - Keep the upload keystore available in case the upload key must be reset; do
   not commit it or paste passwords into chat/issues.
 
@@ -84,22 +110,31 @@ and use its HTTPS URL in Play Console, for example:
 https://mdfpva.github.io/ASL/PRIVACY.html
 ```
 
-Make sure the URL loads without login before entering it. Update the effective
-date if the policy changes.
+The example URL returned HTTP 404 on 2026-12-29. The GitHub source page
+was reachable. Verify the final public, non-editable page without login and
+provide a [privacy policy link or text inside the app](https://support.google.com/googleplay/android-developer/answer/10144311);
+no such entry was found. Update the effective date when changing the policy.
+`allowBackup=true` lacks explicit exclusions. Review cloud backup and device
+transfer of terminal history, rootfs and settings before promising local-only
+storage. Document automatic `apt-get update` / `apk update` during installation.
 
 ## Play Console setup checklist
 
+Complete identity and contact verification first. For a new personal account,
+follow the [device verification instructions](https://support.google.com/googleplay/android-developer/answer/14316361)
+in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
+
 1. **Create the app:** package `com.mdfpva.asl`, default language `en-US`,
    app name `ASL`, free app, category Tools/Utilities (choose the closest Play
-   category), contact via the GitHub issue tracker
-   `https://github.com/mdfpva/ASL/issues`.
+   category). Supply a monitored support email; the GitHub issue tracker
+   can be an additional support channel.
 2. **Enroll in Play App Signing:** register the release keystore as upload key
    and store fresh backups of the keystore and passwords.
 3. **Upload an internal testing release:** upload
    `app-play-release.aab` from `:app:bundlePlayRelease` to the Internal testing
    track first, add yourself as tester, install from the Play link, and test
    distro install, terminal, background mode, SAF folder, files, ports, and
-   uninstall/update with the same `versionCode` increment.
+   updates from a lower version code. Test uninstall separately on disposable data.
 4. **Store listing:** use the fastlane texts in
    `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`,
    `full_description.txt`, `changelogs/<versionCode>.txt`). Add the required
@@ -123,45 +158,48 @@ date if the policy changes.
    - **Target audience:** General/13+ utility audience; not designed for
      children. Confirm in the questionnaire.
    - **Government apps / financial features / health:** No for all.
-   - **Data safety:** declare **no data collected and no data shared** by the
-     developer. ASL has no accounts, analytics, ads, crash reporting, or
-     tracking; rootfs downloads and user-initiated network traffic are
-     processed locally/with third-party servers and not sent to the developer.
-     In the "data encrypted in transit" section note that ASL's own rootfs
-     downloads use HTTPS; user-run Linux tools may choose their own protocols.
-     Data deletion requests are not applicable because the developer holds no
-     user data; local data is removed by clearing app storage/uninstalling.
+   - **Data safety:** review the current questionnaire against actual data
+     flows, including third-party mirrors, automatic package-index refresh,
+     backups and user-directed traffic. Document any applicable exemptions.
+     HTTPS for rootfs archives does not establish encryption for all traffic.
    - **Foreground service permission declaration:** `specialUse` subtype
-     declaration, matching the manifest property:
+     declaration, explaining the impact of interruption and including a
+     [video](https://support.google.com/googleplay/android-developer/answer/13392821)
+     showing activation, background use and notification stop:
      > Keeps a user-requested Linux terminal session and its TCP port forwards
      > running while the app is in the background. The user explicitly enables
      > Background: On and can stop the session from the ongoing notification.
-   - **Restricted permissions:** none in the Play flavor. Do not submit the
+   - **Storage and installer permissions:** do not submit the
      `standard` APK/AAB to Play; it requests `MANAGE_EXTERNAL_STORAGE` and
      `REQUEST_INSTALL_PACKAGES`.
-7. **Policy review note:** ASL downloads Linux root filesystems and executes
-   Linux user-space programs inside PRoot (the app's core feature). Google Play
-   policy review may scrutinize dynamic/downloaded executable behavior even
-   though it runs only in app-private storage for user-requested Linux
-   environments. Keep the store listing and privacy policy clear about this;
-   F-Droid/GitHub Releases remain the primary distributions if Play requests
-   changes or declines the app. Never claim Play approval is guaranteed.
+7. **Policy blocker:** [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)
+   prohibits downloading executable code outside Play, with a specific VM or
+   interpreter exception. ASL downloads native Linux executables and libraries
+   and runs them through PRoot. Private storage and checksum verification do
+   not establish an exception. Seek clarification from Play before distribution
+   or redesign the Play delivery model, including downstream package installs.
 8. **Release rollout:** after internal testing passes, promote the exact tested
    bundle to closed/open testing or production only when the user explicitly
-   asks. Play requires a current target API level for new apps/updates; the
+   asks. For a [personal account created after November 13, 2023](https://support.google.com/googleplay/android-developer/answer/14151465),
+   run a closed test with at least 12 testers continuously opted in for at
+   least 14 days, then apply for production access. Internal testing alone
+   does not qualify. Play requires a current target API level for new apps/updates; the
    project currently targets API 36, so recheck Play's requirement before each
    submission and update if needed.
 
 ## Current Play readiness status
 
-- [x] `play` flavor without restricted permissions and with gated UI.
-- [x] Native libraries built from checked-in source by the build.
+- [x] Play Console account created (user confirmed).
+- [x] `play` flavor omits all-files access and APK installation permissions.
+- [ ] Resolve external executable delivery policy and restrict ABI delivery.
+- [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.
+- [x] ASL's native runtime and shims are built from checked-in source.
 - [x] Signed AAB build path and release-workflow artifact.
 - [x] Privacy policy text.
 - [x] Store text, short/full descriptions, and version 12 changelog.
 - [x] 512×512 store icon.
-- [ ] Host privacy policy at a public HTTPS URL.
+- [ ] Review backup and data flows, update the policy and provide it in-app and online.
 - [ ] Capture phone screenshots and create the 1024×500 feature graphic.
 - [ ] Create Play Console app, enroll Play App Signing, complete
       declarations/questionnaires.
-- [ ] Internal testing and user approval before any store rollout.
+- [ ] Internal testing, applicable closed testing, production access and user approval.
