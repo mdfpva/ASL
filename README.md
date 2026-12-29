@@ -210,7 +210,8 @@ ANDROID_HOME="$HOME/android-sdk" gradle \
   --no-daemon --console=plain
 
 # Build/copy the versioned standard debug APK to Downloads
-# (Makefile reads versionName from app/build.gradle.kts)
+# (Makefile reads versionName from app/build.gradle.kts; a Gradle 9.9.4
+# wrapper is included as ./gradlew for convenience and F-Droid)
 make apk
 
 # Unit tests + build/copy of the standard debug APK

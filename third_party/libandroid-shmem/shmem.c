@@ -23,9 +23,38 @@
 #include "shm.h"
 
 #define DBG(...) __android_log_print(ANDROID_LOG_INFO, "shmem", __VA_ARGS__)
-#define ASHV_KEY_SYMLINK_PATH _PATH_TMP "ashv_key_%d"
+#define ASHV_KEY_SYMLINK_NAME "ashv_key_%d"
 #define ANDROID_SHMEM_SOCKNAME "/dev/shm/%08x"
 #define ROUND_UP(N, S) ((((N) + (S) - 1) / (S)) * (S))
+
+/* The Android NDK's <paths.h> does not define _PATH_TMP, and an app cannot
+ * write to /data/local/tmp. PRoot sets PROOT_TMP_DIR to the app's private,
+ * writable temporary directory; use it here so keyed shared-memory segments
+ * can rendezvous across processes. */
+static const char* ashv_tmp_dir(void)
+{
+	const char *dir = getenv("PROOT_TMP_DIR");
+	if (dir == NULL || dir[0] == '\0')
+		dir = getenv("TMPDIR");
+	if (dir == NULL || dir[0] == '\0') {
+#ifdef _PATH_TMP
+		dir = _PATH_TMP;
+#else
+		dir = "/data/local/tmp/";
+#endif
+	}
+	return dir;
+}
+
+static void ashv_key_symlink_path(char *buffer, size_t size, key_t key)
+{
+	const char *dir = ashv_tmp_dir();
+	size_t length = strlen(dir);
+	if (length > 0 && dir[length - 1] == '/')
+		snprintf(buffer, size, "%s" ASHV_KEY_SYMLINK_NAME, dir, key);
+	else
+		snprintf(buffer, size, "%s/" ASHV_KEY_SYMLINK_NAME, dir, key);
+}
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -349,7 +378,7 @@ int shmget(key_t key, size_t size, int flags)
 		// (3) If connected and opened, done. If connection refused
 		//     take ownership of the key and create the symlink.
 		// (4) If no symlink, create it.
-		sprintf(symlink_path, ASHV_KEY_SYMLINK_PATH, key);
+		ashv_key_symlink_path(symlink_path, sizeof(symlink_path), key);
 		char path_buffer[256];
 		char num_buffer[64];
 		while (true) {

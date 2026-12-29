@@ -129,7 +129,9 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
      upstream source tree), license `third_party/proot/COPYING`.
    - talloc `2.6.0`: `third_party/talloc/` (`talloc.c`, `talloc.h`,
      `lib/replace/replace.h`, `LICENSE`, and ASL's minimal Android `config.h`).
-   - libandroid-shmem `0.7`: `third_party/libandroid-shmem/`.
+   - libandroid-shmem `0.7`: `third_party/libandroid-shmem/` (includes a
+     small documented patch to place keyed shared-memory symlinks under
+     `PROOT_TMP_DIR`, since the NDK `<paths.h>` lacks `_PATH_TMP`).
    - ASL shims: `app/src/main/cpp/pty_shim.c`, `linkfix.c`, `apkprootfix.c`.
    - Source URLs and archive SHA-256 checksums are recorded in
      `third_party/README.md` and each component's `README.md`.
@@ -138,10 +140,14 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    `liblinkfix.aarch64.so`, and `libapkprootfix.aarch64.so` into
    `app/build/generated/native/`. Gradle's `buildNativeLibs` task runs it
    automatically before `merge*JniLibFolders`, `merge*Assets`, and `preBuild`.
-   The script prefers NDK `30.0.16248370` from `ANDROID_NDK_HOME`,
-   `ANDROID_NDK_ROOT`, `ANDROID_NDK`, or `$ANDROID_HOME/ndk/<version>` and
-   falls back to Termux clang targeting `aarch64-linux-android26` for local
-   verification. No network access is needed during the native build.
+   The script uses NDK `30.0.16248370` from `ANDROID_NDK_HOME`,
+   `ANDROID_NDK_ROOT`, `ANDROID_NDK`, or `$ANDROID_HOME/ndk/30.0.16248370` and
+   fails if an SDK has an `ndk/` directory without that pinned version. It falls
+   back to Termux clang targeting `aarch64-linux-android26` only when no SDK NDK
+   is installed (local Termux verification). No network access is needed during
+   the native build. The repository includes a Gradle 9.9.4 wrapper
+   (`gradlew`/`gradle/wrapper/`) so F-Droid's `gradlew-fdroid` selects the
+   matching Gradle version.
    `linkfix.c` is self-contained aarch64 code using the glibc ABI with no guest
    headers (`-nostdlib`), and `apkprootfix.c` is self-contained.
 4. **Offline/reproducible validation:** run a clean build with network disabled
@@ -181,22 +187,34 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    AuthorName: mdfpva
    SourceCode: https://github.com/mdfpva/ASL
    IssueTracker: https://github.com/mdfpva/ASL/issues
+   Changelog: https://github.com/mdfpva/ASL/releases
+
+   AutoName: ASL
+
    RepoType: git
    Repo: https://github.com/mdfpva/ASL.git
 
    Builds:
      - versionName: 0.6.1
        versionCode: 12
-       commit: v0.6.1
+       commit: <full 40-character commit hash of the v0.6.1 tag>
+       prebuild:
+         - sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
        ndk: 30.0.16248370
        gradle:
          - standard
        output: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
+
+   AutoUpdateMode: Version
+   UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
+   UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
+   CurrentVersion: 0.6.1
+   CurrentVersionCode: 12
    ```
 
-   For future releases, replace `0.6.1`/`12`/`v0.6.1` with the new version and
-   tag, and add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
-   Use the
+   Use `git rev-list -n 1 v0.6.1` for the full commit hash. For future releases,
+   replace the version codes/names/tag, hash, and add
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the
    `standard` flavor (not `play`) for F-Droid. The `standard` flavor
    retains the optional all-files opt-in, which F-Droid permits when explained
    and disabled by default; the app must keep working without that permission.

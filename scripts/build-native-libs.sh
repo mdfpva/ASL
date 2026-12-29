@@ -36,21 +36,19 @@ find_ndk() {
             return 0
         fi
     done
-    local base dir
+    local base sdk_with_ndk=0
     for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/android-sdk" "/opt/android-sdk"; do
         [[ -n "$base" && -d "$base/ndk" ]] || continue
+        sdk_with_ndk=1
         if [[ -d "$base/ndk/$NDK_VERSION/toolchains/llvm/prebuilt" ]]; then
             printf '%s\n' "$base/ndk/$NDK_VERSION"
             return 0
         fi
-        while IFS= read -r dir; do
-            if [[ -d "$base/ndk/$dir/toolchains/llvm/prebuilt" ]]; then
-                printf '%s\n' "$base/ndk/$dir"
-                return 0
-            fi
-        done < <(ls -1 "$base/ndk" 2>/dev/null | sort -V -r)
     done
-    return 1
+    # Distinguish "no SDK NDK installed" (Termux local fallback to clang) from
+    # "an SDK exists but the pinned NDK version is missing" (configuration error).
+    [[ "$sdk_with_ndk" -eq 0 ]] && return 1
+    return 2
 }
 
 find_java_home() {
@@ -77,13 +75,22 @@ find_java_home() {
     return 1
 }
 
-NDK_DIR="$(find_ndk || true)"
+set +e
+NDK_DIR="$(find_ndk)"
+NDK_STATUS=$?
+set -e
 CLANG=()
 STRIP=""
 OBJCOPY=""
 OBJDUMP=""
 
-if [[ -n "$NDK_DIR" ]]; then
+if [[ "$NDK_STATUS" -eq 2 ]]; then
+    echo "ERROR: Android SDK has an ndk/ directory, but pinned NDK $NDK_VERSION is not installed." >&2
+    echo "Install ndk;$NDK_VERSION or set ASL_NDK_DIR/ANDROID_NDK_HOME to an explicit NDK." >&2
+    exit 1
+fi
+
+if [[ "$NDK_STATUS" -eq 0 ]]; then
     PREBUILT="$NDK_DIR/toolchains/llvm/prebuilt"
     HOST_TAG=""
     for tag in linux-x86_64 darwin-x86_64; do
