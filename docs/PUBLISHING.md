@@ -125,8 +125,9 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    (LGPL-3.0-or-later), and libandroid-shmem (BSD-3-Clause). License texts and
    source provenance are in `third_party/`.
 2. **Complete native sources:**
-   - PRoot (Termux fork) `5.1.107.105`: `third_party/proot/src/` (unmodified
-     upstream source tree), license `third_party/proot/COPYING`.
+   - PRoot (Termux fork) `5.1.107.105`: `third_party/proot/src/` (upstream
+     source tree plus an explicit `<string.h>` include for NDK clang), license
+     `third_party/proot/COPYING`.
    - talloc `2.6.0`: `third_party/talloc/` (`talloc.c`, `talloc.h`,
      `lib/replace/replace.h`, `LICENSE`, and ASL's minimal Android `config.h`).
    - libandroid-shmem `0.7`: `third_party/libandroid-shmem/` (includes a

@@ -29,14 +29,11 @@ find_ndk() {
         printf '%s\n' "$ASL_NDK_DIR"
         return 0
     fi
-    local var
-    for var in ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK; do
-        if [[ -n "${!var:-}" && -d "${!var}" ]]; then
-            printf '%s\n' "${!var}"
-            return 0
-        fi
-    done
+
     local base sdk_with_ndk=0
+    # Prefer the pinned NDK inside the SDK. CI images set ANDROID_NDK_HOME and
+    # ANDROID_NDK_ROOT to a preinstalled default version, which must not
+    # silently override the pinned NDK.
     for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/android-sdk" "/opt/android-sdk"; do
         [[ -n "$base" && -d "$base/ndk" ]] || continue
         sdk_with_ndk=1
@@ -45,6 +42,17 @@ find_ndk() {
             return 0
         fi
     done
+
+    # Honor an explicit NDK environment variable only when it points at the
+    # pinned version (F-Droid sets ANDROID_NDK_HOME to the recipe's ndk version).
+    local var
+    for var in ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK; do
+        if [[ -n "${!var:-}" && -d "${!var}/toolchains/llvm/prebuilt" && "$(basename "${!var}")" == "$NDK_VERSION" ]]; then
+            printf '%s\n' "${!var}"
+            return 0
+        fi
+    done
+
     # Distinguish "no SDK NDK installed" (Termux local fallback to clang) from
     # "an SDK exists but the pinned NDK version is missing" (configuration error).
     [[ "$sdk_with_ndk" -eq 0 ]] && return 1
@@ -138,7 +146,8 @@ JOBS="${ASL_NATIVE_JOBS:-2}"
 
 # Deterministic paths and timestamps where the toolchain honours them.
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
-COMMON_CFLAGS=(-O2 -ffile-prefix-map="$ROOT"=. -ffile-prefix-map="$WORK"=.)
+STRICT_CFLAGS=(-Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-function-pointer-types)
+COMMON_CFLAGS=(-O2 "${STRICT_CFLAGS[@]}" -ffile-prefix-map="$ROOT"=. -ffile-prefix-map="$WORK"=.)
 LINK_FLAGS=(-Wl,--build-id=none -Wl,-z,noexecstack)
 
 rm -rf "$OUT" "$WORK"
@@ -173,7 +182,7 @@ ORIGIN_RPATH='-Wl,-rpath,\$$ORIGIN'
 (
     cd "$WORK/proot-src"
     CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"$PROOT_VERSION\\\" -I$WORK/include" \
-    CFLAGS="-O2 -fPIC -Wno-inline-asm -ffile-prefix-map=$ROOT=. -ffile-prefix-map=$WORK=." \
+    CFLAGS="-O2 -fPIC -Wno-inline-asm ${STRICT_CFLAGS[*]} -ffile-prefix-map=$ROOT=. -ffile-prefix-map=$WORK=." \
     LDFLAGS="-L$WORK/lib $ORIGIN_RPATH -Wl,--build-id=none -Wl,-z,noexecstack" \
     make -j"$JOBS" -f GNUmakefile GIT=false \
         PROOT_WITH_LIBANDROID_SHMEM=true PROOT_UNBUNDLE_LOADER=/nonexistent \

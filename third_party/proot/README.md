@@ -11,7 +11,7 @@ ASL bundles **Termux**'s PRoot fork (Android/Bionic patches from the
 | Source | https://github.com/termux/proot/archive/v5.1.107.105.zip |
 | Source SHA256 | `d41ccba799f2998b19f13b89cf1bcc756cdd1f264f8d74f41fbf6bcf77990971` |
 | Upstream Termux recipe (reference) | `third_party/proot/build.sh` |
-| Vendored source | `third_party/proot/src/` (PRoot `src/` tree, unmodified) |
+| Vendored source | `third_party/proot/src/` (PRoot `src/` tree with one include fix) |
 
 The original PRoot is by STMicroelectronics (`proot-me/proot`); the Termux fork
 adds the fixes needed to run on Android without root (seccomp, fake root, and a
@@ -39,7 +39,9 @@ Build differences from upstream's Termux package recipe:
   NDK builds have only `$ORIGIN`; the local Termux clang fallback also prepends
   Termux's default toolchain RUNPATH, which is harmless because `$ORIGIN` is
   searched as well.
-- No source-code changes are made to PRoot.
+- One source patch: `src/extension/ashmem_memfd/ashmem_memfd.c` includes
+  `<string.h>` explicitly for `strcmp`/`memset`, which the official Android NDK
+  headers do not pull in transitively.
 
 Dependencies (`third_party/talloc/` and `third_party/libandroid-shmem/`) are
 built from source in the same script.

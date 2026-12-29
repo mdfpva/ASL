@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <signal.h>
+#include <string.h>
 #include <unistd.h>
 #include <sys/syscall.h>  /* __NR_memfd_create,  */
 #include <linux/ashmem.h> /* ASHMEM_GET_SIZE,  */
