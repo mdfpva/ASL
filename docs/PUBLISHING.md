@@ -187,6 +187,7 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
      - System
    License: AGPL-3.0-or-later
    AuthorName: mdfpva
+   AuthorEmail: miguelvazandre@outlook.com
    SourceCode: https://github.com/mdfpva/ASL
    IssueTracker: https://github.com/mdfpva/ASL/issues
    Changelog: https://github.com/mdfpva/ASL/releases
