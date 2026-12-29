@@ -33,7 +33,7 @@ class TerminalBackgroundService : Service() {
     private val binder = LocalBinder()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val runtimes = TerminalRuntimeRegistry<TerminalRuntime> { distroId ->
-        TerminalRuntime(container)
+        TerminalRuntime(container, distroId)
     }
     private val runtimeJobs = mutableMapOf<String, Job>()
     private val backgroundDistros = linkedSetOf<String>()

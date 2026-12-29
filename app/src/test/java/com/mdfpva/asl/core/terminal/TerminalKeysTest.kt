@@ -47,4 +47,48 @@ class TerminalKeysTest {
         assertEquals("\u001bOH", TerminalKeys.home(appCursorKeys = true))
         assertEquals("\u001b[F", TerminalKeys.end(appCursorKeys = false))
     }
+    @Test
+    fun `alt and super apply meta prefix and combine with ctrl`() {
+        assertEquals("\u001bc", TerminalKeys.encodeText("c", ctrlActive = false, altActive = true))
+        assertEquals("\u001bx", TerminalKeys.encodeText("x", ctrlActive = false, superActive = true))
+        assertEquals("\u001b\u0003", TerminalKeys.encodeText("c", ctrlActive = true, altActive = true))
+        assertEquals("\u001b\u0003", TerminalKeys.encodeText("c", ctrlActive = true, superActive = true))
+    }
+
+    @Test
+    fun `special keys use xterm modifier parameters`() {
+        assertEquals(
+            "\u001b[1;3A",
+            TerminalKeys.arrow(TerminalKeys.Direction.UP, appCursorKeys = false, altActive = true),
+        )
+        assertEquals(
+            "\u001b[1;5D",
+            TerminalKeys.arrow(TerminalKeys.Direction.LEFT, appCursorKeys = true, ctrlActive = true),
+        )
+        assertEquals(
+            "\u001b[1;9C",
+            TerminalKeys.arrow(TerminalKeys.Direction.RIGHT, appCursorKeys = false, superActive = true),
+        )
+        assertEquals(
+            "\u001b[1;7H",
+            TerminalKeys.home(appCursorKeys = false, ctrlActive = true, altActive = true),
+        )
+        assertEquals(
+            "\u001b[1;9F",
+            TerminalKeys.end(appCursorKeys = true, superActive = true),
+        )
+        assertEquals(1, TerminalKeys.modifierParameter())
+        assertEquals(16, TerminalKeys.modifierParameter(ctrlActive = true, altActive = true, superActive = true, shiftActive = true))
+    }
+
+    @Test
+    fun `tilde keys encode modifiers`() {
+        assertEquals("\u001b[5~", TerminalKeys.tildeKey(5))
+        assertEquals("\u001b[3;5~", TerminalKeys.tildeKey(3, ctrlActive = true))
+        assertEquals(
+            "\u001b[6;11~",
+            TerminalKeys.tildeKey(6, altActive = true, superActive = true),
+        )
+    }
+
 }

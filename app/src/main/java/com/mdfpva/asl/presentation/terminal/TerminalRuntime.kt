@@ -1,17 +1,24 @@
 package com.mdfpva.asl.presentation.terminal
 
+import android.util.Log
 import com.mdfpva.asl.AppContainer
 import com.mdfpva.asl.core.network.PortForwardExposure
 import com.mdfpva.asl.core.network.PortForwardRule
 import com.mdfpva.asl.core.network.TcpPortForwarder
 import com.mdfpva.asl.core.terminal.TerminalEmulator
+import com.mdfpva.asl.core.terminal.TerminalHistoryStore
 import com.mdfpva.asl.core.terminal.TerminalSession
 import com.mdfpva.asl.core.terminal.TerminalSnapshot
 import com.mdfpva.asl.domain.model.Distro
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,21 +28,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Owns one terminal process and its port forwards for the lifetime of the
- * bound/started [TerminalBackgroundService], rather than the UI ViewModel.
+ * Owns one terminal process, its persisted buffer, and its port forwards for
+ * the lifetime of the bound/started [TerminalBackgroundService], rather than
+ * the UI ViewModel.
  */
 class TerminalRuntime(
     private val container: AppContainer,
+    private val distroId: String,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var emulator = TerminalEmulator(INITIAL_ROWS, INITIAL_COLS)
+    private val historyStore = TerminalHistoryStore(File(container.filesDir, TERMINAL_HISTORY_DIR))
     private var session: TerminalSession? = null
     private var portForwarder = TcpPortForwarder()
     private var currentRows = INITIAL_ROWS
     private var currentCols = INITIAL_COLS
-    private var sessionDistroId: String? = null
     private var startJobActive = false
+    private var restored = false
     private var closed = false
+    private var persistDirty = false
+    private var persistJob: kotlinx.coroutines.Job? = null
 
     private val _uiState = MutableStateFlow(
         TerminalUiState(snapshot = emulator.snapshot()),
@@ -53,9 +65,9 @@ class TerminalRuntime(
     fun start(distro: Distro) {
         if (closed || startJobActive || session != null) return
         startJobActive = true
-        sessionDistroId = distro.id
         scope.launch {
             try {
+                restorePersistedBuffer()
                 val prepareResult = withContext(Dispatchers.IO) {
                     container.distroRepository.ensurePrepared(distro)
                 }
@@ -87,6 +99,10 @@ class TerminalRuntime(
                         is TerminalSession.Event.Output -> {
                             val snapshot = emulator.feed(event.text)
                             _uiState.update { it.copy(snapshot = snapshot) }
+                            if (emulator.takeHistoryCleared()) {
+                                enqueuePersist(clearFirst = true)
+                            }
+                            schedulePersist()
                         }
                         is TerminalSession.Event.Exited -> {
                             val snapshot = emulator.feed(
@@ -95,6 +111,7 @@ class TerminalRuntime(
                             _uiState.update { state ->
                                 state.copy(snapshot = snapshot, isRunning = false, exitCode = event.exitCode)
                             }
+                            schedulePersist()
                         }
                         is TerminalSession.Event.Error -> fail(event.message)
                     }
@@ -103,6 +120,21 @@ class TerminalRuntime(
                 startJobActive = false
             }
         }
+    }
+
+    private suspend fun restorePersistedBuffer() {
+        if (restored) return
+        restored = true
+        // Load through the ordered persistence worker so a save queued by a
+        // previous runtime for this distro completes before the new one loads.
+        val saved = withContext(persistenceDispatcher) { historyStore.load(distroId) } ?: return
+        emulator.restore(saved)
+        emulator.resize(currentRows, currentCols)
+        if (emulator.snapshot().plainText().isNotBlank()) {
+            // Start the new shell on a fresh line below the restored content.
+            emulator.feed("\r\n")
+        }
+        _uiState.update { it.copy(snapshot = emulator.snapshot()) }
     }
 
     fun sendInput(text: String) {
@@ -132,6 +164,16 @@ class TerminalRuntime(
         }
     }
 
+    fun clearTerminal() {
+        persistDirty = false
+        persistJob?.cancel()
+        persistJob = null
+        val snapshot = emulator.clear()
+        emulator.takeHistoryCleared()
+        _uiState.update { it.copy(snapshot = snapshot) }
+        enqueuePersist(clearFirst = true)
+    }
+
     fun startPortForward(guestPort: Int, hostPort: Int, exposure: PortForwardExposure) {
         scope.launch {
             val result = portForwarder.start(guestPort, hostPort, exposure)
@@ -157,6 +199,12 @@ class TerminalRuntime(
     fun stop() {
         if (closed) return
         closed = true
+        persistDirty = false
+        persistJob?.cancel()
+        persistJob = null
+        val cleared = emulator.takeHistoryCleared()
+        val snapshot = emulator.persistableSnapshot()
+        enqueuePersist(clearFirst = cleared, snapshot = snapshot)
         session?.close()
         session = null
         portForwarder.close()
@@ -170,15 +218,62 @@ class TerminalRuntime(
         }
     }
 
-    fun distroId(): String? = sessionDistroId
+    fun distroId(): String? = distroId
+
+    private fun schedulePersist() {
+        if (closed) return
+        persistDirty = true
+        if (persistJob?.isActive == true) return
+        persistJob = scope.launch {
+            while (persistDirty && !closed) {
+                persistDirty = false
+                delay(PERSIST_DELAY_MS)
+                if (closed) break
+                enqueuePersist(clearFirst = false)
+            }
+        }
+    }
+
+    private fun enqueuePersist(
+        clearFirst: Boolean,
+        snapshot: TerminalSnapshot = emulator.persistableSnapshot(),
+    ) {
+        persistenceScope.launch {
+            try {
+                if (clearFirst) historyStore.clear(distroId)
+                if (snapshot.plainText().isNotBlank()) {
+                    historyStore.save(distroId, snapshot)
+                } else {
+                    historyStore.clear(distroId)
+                }
+            } catch (error: IOException) {
+                Log.w(TAG, "Could not persist terminal history for $distroId", error)
+            }
+        }
+    }
 
     private fun fail(message: String) {
         val snapshot = emulator.feed("\r\n[Error] $message\r\n")
         _uiState.update { it.copy(snapshot = snapshot, isRunning = false, error = message) }
+        schedulePersist()
     }
 
     private companion object {
         const val INITIAL_ROWS = 24
         const val INITIAL_COLS = 80
+        const val PERSIST_DELAY_MS = 250L
+        const val TERMINAL_HISTORY_DIR = "terminal_history"
+        const val TAG = "TerminalRuntime"
+
+        /**
+         * Single ordered worker for history writes/clears so a clear cannot be
+         * overtaken by an older in-flight save of the same distro.
+         */
+        val persistenceDispatcher = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "asl-terminal-history").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        val persistenceScope: CoroutineScope = CoroutineScope(
+            SupervisorJob() + persistenceDispatcher,
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.mdfpva.asl.core.terminal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,4 +45,21 @@ class TerminalSelectionTest {
         val selection = wordSelectionAt(snapshot, 0, 2)!!
         assertEquals("", selectedTerminalText(snapshot, selection))
     }
+    @Test
+    fun `select all covers the whole buffer and trims trailing blanks`() {
+        val snapshot = snapshotWith(listOf("abc", "de"))
+        val selection = allTerminalSelection(snapshot)!!
+        assertEquals(0, selection.anchorLine)
+        assertEquals(0, selection.anchorCol)
+        assertEquals(1, selection.focusLine)
+        assertEquals(2, selection.focusCol)
+        assertEquals("abc\nde", selectedTerminalText(snapshot, selection))
+    }
+
+    @Test
+    fun `select all returns null for an empty buffer`() {
+        val snapshot = snapshotWith(listOf(""))
+        assertNull(allTerminalSelection(snapshot))
+    }
+
 }

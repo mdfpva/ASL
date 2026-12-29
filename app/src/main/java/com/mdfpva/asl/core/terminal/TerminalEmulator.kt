@@ -21,8 +21,8 @@ data class TerminalCell(
         const val FLAG_REVERSE = 4
         const val FLAG_ITALIC = 8
         const val FLAG_DIM = 16
-        const val DEFAULT_FG = 0xFFE6EDF3.toInt()
-        const val DEFAULT_BG = 0xFF0D1117.toInt()
+        const val DEFAULT_FG = TerminalPalette.DEFAULT_FG
+        const val DEFAULT_BG = TerminalPalette.DEFAULT_BG
     }
 }
 
@@ -39,6 +39,8 @@ data class TerminalSnapshot(
     val cursorVisible: Boolean,
     val appCursorKeys: Boolean,
     val altScreen: Boolean,
+    val historyWrapped: List<Boolean> = emptyList(),
+    val screenWrapped: List<Boolean> = emptyList(),
 ) {
     /** Plain text (without styles) for tests/diagnostics. */
     fun plainText(): String {
@@ -100,6 +102,7 @@ class TerminalEmulator(
     private var savedCol = 0
     private var altReturnRow = 0
     private var altReturnCol = 0
+    private var historyCleared = false
 
     // Current SGR state.
     private var currentFg: Int? = null
@@ -122,6 +125,7 @@ class TerminalEmulator(
     @Synchronized
     fun snapshot(): TerminalSnapshot {
         val lines = if (altActive) altGrid else mainGrid
+        val wrapped = if (altActive) altWrapped else mainWrapped
         return TerminalSnapshot(
             history = if (altActive) emptyList() else history.map { it.cells },
             screen = lines.map { it.toList() },
@@ -130,7 +134,99 @@ class TerminalEmulator(
             cursorVisible = cursorVisible,
             appCursorKeys = appCursorKeys,
             altScreen = altActive,
+            historyWrapped = if (altActive) emptyList() else history.map { it.wrapped },
+            screenWrapped = wrapped.toList(),
         )
+    }
+
+    /**
+     * Snapshot of the persistent main buffer, even while an alternate screen
+     * (for example vim or less) is active. Used to restore the terminal after
+     * the process or app is recreated.
+     */
+    @Synchronized
+    fun persistableSnapshot(): TerminalSnapshot {
+        val cursorR = if (altActive) altReturnRow else cursorRow
+        val cursorC = if (altActive) altReturnCol else cursorCol
+        return TerminalSnapshot(
+            history = history.map { it.cells },
+            screen = mainGrid.map { it.toList() },
+            cursorRow = cursorR.coerceIn(0, rows - 1),
+            cursorCol = cursorC.coerceIn(0, cols - 1),
+            cursorVisible = true,
+            appCursorKeys = appCursorKeys,
+            altScreen = false,
+            historyWrapped = history.map { it.wrapped },
+            screenWrapped = mainWrapped.toList(),
+        )
+    }
+
+    /**
+     * Restores a previously saved main buffer. The saved dimensions are
+     * adopted; callers that have a concrete viewport should resize afterwards.
+     */
+    @Synchronized
+    fun restore(saved: TerminalSnapshot) {
+        val savedScreen = saved.screen.ifEmpty { listOf(emptyList()) }
+        val savedRows = savedScreen.size
+        val savedCols = (savedScreen.maxOfOrNull { it.size } ?: 1).coerceAtLeast(1)
+        fun lineToArray(cells: List<TerminalCell>): Array<TerminalCell> =
+            Array(savedCols) { index ->
+                if (index < cells.size) cells[index] else TerminalCell()
+            }
+
+        rows = savedRows
+        cols = savedCols
+        mainGrid = Array(savedRows) { index -> lineToArray(savedScreen[index]) }
+        mainWrapped = BooleanArray(savedRows) { index ->
+            saved.screenWrapped.getOrElse(index) { false }
+        }
+        altGrid = newGrid()
+        altWrapped = BooleanArray(savedRows)
+        altActive = false
+        history.clear()
+        saved.history.forEachIndexed { index, cells ->
+            history.addLast(
+                HistoryLine(
+                    lineToArray(cells).toList(),
+                    saved.historyWrapped.getOrElse(index) { false },
+                ),
+            )
+        }
+        while (history.size > maxScrollback) history.removeFirst()
+        cursorRow = saved.cursorRow.coerceIn(0, rows - 1)
+        cursorCol = saved.cursorCol.coerceIn(0, cols - 1)
+        cursorVisible = saved.cursorVisible
+        appCursorKeys = saved.appCursorKeys
+        savedRow = 0
+        savedCol = 0
+        altReturnRow = 0
+        altReturnCol = 0
+        wrapPending = false
+        scrollTop = 0
+        scrollBottom = rows - 1
+        resetStyle()
+        state = State.NONE
+        csiBuffer.setLength(0)
+        historyCleared = false
+    }
+
+    /** Clears the screen and scrollback without stopping the shell process. */
+    @Synchronized
+    fun clear(): TerminalSnapshot {
+        reset()
+        return snapshot()
+    }
+
+    /**
+     * Returns true once after the emulator buffer was cleared by ESC c or
+     * CSI 3J, so the active runtime can also remove persisted history.
+     */
+    @Synchronized
+    fun takeHistoryCleared(): Boolean {
+        val cleared = historyCleared
+        historyCleared = false
+        return cleared
     }
 
     @Synchronized
@@ -655,10 +751,10 @@ class TerminalEmulator(
                 23 -> currentFlags = currentFlags and TerminalCell.FLAG_ITALIC.inv()
                 24 -> currentFlags = currentFlags and TerminalCell.FLAG_UNDERLINE.inv()
                 27 -> currentFlags = currentFlags and TerminalCell.FLAG_REVERSE.inv()
-                in 30..37 -> currentFg = PALETTE[code - 30]
-                in 40..47 -> currentBg = PALETTE[code - 40]
-                in 90..97 -> currentFg = PALETTE[code - 90 + 8]
-                in 100..107 -> currentBg = PALETTE[code - 100 + 8]
+                in 30..37 -> currentFg = TerminalPalette.ANSI[code - 30]
+                in 40..47 -> currentBg = TerminalPalette.ANSI[code - 40]
+                in 90..97 -> currentFg = TerminalPalette.ANSI[code - 90 + 8]
+                in 100..107 -> currentBg = TerminalPalette.ANSI[code - 100 + 8]
                 39 -> currentFg = null
                 49 -> currentBg = null
                 38, 48 -> {
@@ -666,7 +762,7 @@ class TerminalEmulator(
                     when (mode) {
                         5 -> {
                             val index = parts.getOrNull(i + 2)?.toIntOrNull() ?: 0
-                            setColor(code == 38, PALETTE[index.coerceIn(0, 255)])
+                            setColor(code == 38, TerminalPalette.ansi(index))
                             i += 2
                         }
                         2 -> {
@@ -692,7 +788,7 @@ class TerminalEmulator(
         when (mode) {
             5 -> {
                 val index = bits.getOrNull(2)?.toIntOrNull() ?: return
-                setColor(isFg, PALETTE[index.coerceIn(0, 255)])
+                setColor(isFg, TerminalPalette.ansi(index))
             }
             2 -> {
                 // 38:2[:color space]:r:g:b
@@ -852,10 +948,16 @@ class TerminalEmulator(
                 }
                 eraseLine(1)
             }
-            2, 3 -> {
+            2 -> {
                 for (r in 0 until rows) {
                     val row = grid[r]
                     for (c in 0 until cols) row[c] = blankCell()
+                }
+            }
+            3 -> {
+                if (!altActive) {
+                    history.clear()
+                    historyCleared = true
                 }
             }
         }
@@ -899,6 +1001,7 @@ class TerminalEmulator(
         resetStyle()
         state = State.NONE
         csiBuffer.setLength(0)
+        historyCleared = true
     }
 
     private companion object {
@@ -906,23 +1009,5 @@ class TerminalEmulator(
         const val TAB_WIDTH = 8
         const val MAX_CSI_LENGTH = 64
 
-        val PALETTE: IntArray = IntArray(256).also { p ->
-            val base = intArrayOf(
-                0x000000, 0xCD0000, 0x00CD00, 0xCDCD00,
-                0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5,
-                0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00,
-                0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
-            )
-            for (i in 0 until 16) p[i] = (0xFF shl 24) or base[i]
-            val levels = intArrayOf(0, 95, 135, 175, 215, 255)
-            var index = 16
-            for (r in 0 until 6) for (g in 0 until 6) for (b in 0 until 6) {
-                p[index++] = (0xFF shl 24) or (levels[r] shl 16) or (levels[g] shl 8) or levels[b]
-            }
-            for (i in 0 until 24) {
-                val v = 8 + i * 10
-                p[index++] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
-            }
-        }
     }
 }

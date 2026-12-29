@@ -75,3 +75,17 @@ fun wordSelectionAt(snapshot: TerminalSnapshot, line: Int, col: Int): TerminalSe
     while (end < cells.size && cells[end].ch != ' ' && cells[end].ch != '\t') end++
     return TerminalSelection(line, start, line, end)
 }
+
+/**
+ * Selects the entire terminal buffer (scrollback + screen), trimming trailing
+ * blank lines and trailing spaces of the last non-empty line.
+ */
+fun allTerminalSelection(snapshot: TerminalSnapshot): TerminalSelection? {
+    val lines = snapshot.allTerminalLines()
+    if (lines.isEmpty()) return null
+    val lastLine = lines.indexOfLast { line -> line.any { it.ch != ' ' } }
+    if (lastLine < 0) return null
+    val lastCells = lines[lastLine]
+    val lastCol = lastCells.indexOfLast { it.ch != ' ' } + 1
+    return TerminalSelection(0, 0, lastLine, lastCol)
+}

@@ -13,15 +13,15 @@ ASL is a native Android app for choosing and running Linux distributions
   - independent terminal sessions per distro and notification-driven switching;
   - SSH server defaults for newly installed distros;
   - automatic package-index refresh on install;
-  - the Alpine `apk-tools` PRoot compatibility shim.
+  - the Alpine `apk-tools` PRoot compatibility shim;
+  - the terminal usability pass: high-contrast terminal/theme colors, persisted
+    per-distro terminal buffers until explicit **Clear**, a more visible key bar
+    with working **Alt** and **Super** modifiers, and **Select all** in
+    selection actions.
 - The version is **not** bumped for a new release. Do not bump, publish, or push
   until the user confirms testing and explicitly asks for it.
-- The next planned work is the terminal usability pass identified with the user
-  before the background/session sidequests: persisted terminal history until an
-  explicit **Clear**, a more visible key bar with working **Alt** and **Super**
-  modifiers, and **Select all** in selection actions. Investigating graphical
-  Linux environment support is a separate, larger follow-up that first needs
-  concrete failure details.
+- Investigating graphical Linux environment support is a separate, larger
+  follow-up that first needs concrete failure details.
 
 ### Core requirements
 
@@ -219,10 +219,30 @@ proot \
 - Tapping another distro's notification opens that distro's terminal by
   replacing the current terminal back-stack entry, without killing other
   background sessions.
-- Background mode reduces the chance of Android killing a session, but force
-  stop/process death still loses live PTYs and in-memory scrollback. Persisted
-  terminal history across process death is **not implemented yet** and is the
-  next planned terminal improvement.
+- **Persisted terminal buffer:** `TerminalRuntime` loads and saves the main
+  buffer (scrollback + screen, cells, colors, flags, soft-wrap markers, cursor)
+  per distro through `TerminalHistoryStore` and `TerminalSnapshotCodec` in
+  app-private `filesDir/terminal_history` (gzip, atomic replace, corrupt files
+  ignored). Writes are debounced (250 ms) and flushed when the runtime stops;
+  loads and writes share one ordered worker so a clear cannot be overtaken by
+  an older save. Restoring keeps the main buffer even if the previous session
+  ended on the alternate screen. **Clear** resets the emulator and removes the
+  saved file; shell `clear` (`CSI 3J`) and `reset` (`ESC c`) also clear
+  scrollback and the persisted buffer. Force stop/process death still loses the
+  live PTY, but the last saved main buffer is restored the next time that
+  distro's terminal starts. Alternate-screen contents (`vim`, `less`, `htop`)
+  are not persisted.
+- **Terminal presentation and input:** `TerminalPalette` owns the high-contrast
+  default colors and 16/256/truecolor ANSI palette (all ANSI colors tested for
+  WCAG contrast >= 4.5 on the always-dark default background); cell rendering
+  falls back to a readable foreground when only one side of a cell is colored.
+  `TerminalUiColors` and explicit Material 3 schemes in `Theme.kt` keep key-bar
+  buttons, borders, active modifiers, selection, and app dialogs readable in
+  both light and dark system themes. The key bar has sticky one-shot
+  Ctrl/Alt/Super buttons (amber when armed); Alt/Super prefix printable text
+  with ESC (legacy Meta) and use xterm modifier parameters on arrows/Home/End/tilde
+  keys. `TerminalInputView` applies physical Ctrl/Alt/Super/Shift modifiers to
+  hardware keys. Selection actions are **Copy / Select all / Paste / Cancel**.
 - The Java `ProcessBuilder` does not provide a PTY. Interactive sessions use
   the JNI shim in `app/src/main/cpp/pty_shim.c`.
 - Keep UTF-8 decoding incremental so characters split across reads are handled.
@@ -334,8 +354,11 @@ debug APK filename in Android Downloads.
 - The app currently targets arm64-v8a.
 - Graphical Linux environments are not supported yet and need diagnosis before
   implementation.
-- Terminal scrollback persistence across process death, Alt/Super modifiers,
-  and Select all are not implemented yet.
+- The terminal persists only the main buffer, not the live PTY or alternate
+  screen. On printable text, Super uses the legacy ESC Meta prefix because
+  terminal protocols cannot distinguish Super from Meta for plain characters.
+  **Select all** copies the full main buffer (scrollback + screen); while an
+  alternate screen is active, only that screen is selected and copied.
 
 ## Quality checklist
 
@@ -357,9 +380,10 @@ debug APK filename in Android Downloads.
    terminal with port forwards, per-distro sessions and notification switching,
    SSH defaults for new installs, automatic package-index refresh, and the
    Alpine `apk` PRoot fix.
-4. **Next terminal usability pass:** persist terminal content until an explicit
-   **Clear**, make the special-key bar more visible, add working **Alt** and
-   **Super** modifiers, and add **Select all** to selection actions.
+4. **Terminal usability pass (unreleased):** high-contrast colors, persisted
+   terminal content until an explicit **Clear**, a more visible key bar with
+   working **Alt** and **Super** modifiers, and **Select all** are implemented
+   locally.
 5. **Graphics investigation:** diagnose a concrete failed graphical-environment
    attempt before designing a supported approach; keep it separate from the
    terminal usability pass.

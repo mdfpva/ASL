@@ -69,48 +69,106 @@ class TerminalInputView(context: Context) : EditText(context) {
         if (text.isNotEmpty()) onInput(text)
     }
 
-    /** Converts a physical/IME key to terminal bytes; null if not handled. */
+    /**
+     * Converts a physical/IME key to terminal bytes; null if not handled.
+     * Physical Ctrl/Alt/Super/Shift are folded into control codes or xterm
+     * modifier parameters, matching the behavior of the on-screen key bar.
+     */
     fun handleHardwareKey(event: KeyEvent): String? {
         val ctrl = event.isCtrlPressed
+        val alt = event.isAltPressed
+        val superKey = event.isMetaPressed
         val shift = event.isShiftPressed
+        val metaPrefix = alt || superKey
+        fun withMeta(sequence: String?): String? = when {
+            sequence == null -> null
+            metaPrefix -> "\u001b$sequence"
+            else -> sequence
+        }
         if (ctrl) {
             when (event.keyCode) {
                 in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
                     val letter = 'a' + (event.keyCode - KeyEvent.KEYCODE_A)
-                    return TerminalKeys.ctrlChar(letter)
+                    return withMeta(TerminalKeys.ctrlChar(letter))
                 }
-                KeyEvent.KEYCODE_SPACE -> return "\u0000"
-                KeyEvent.KEYCODE_LEFT_BRACKET -> return TerminalKeys.ctrlChar('[')
-                KeyEvent.KEYCODE_BACKSLASH -> return TerminalKeys.ctrlChar('\\')
-                KeyEvent.KEYCODE_RIGHT_BRACKET -> return TerminalKeys.ctrlChar(']')
+                KeyEvent.KEYCODE_SPACE -> return withMeta("\u0000")
+                KeyEvent.KEYCODE_LEFT_BRACKET -> return withMeta(TerminalKeys.ctrlChar('['))
+                KeyEvent.KEYCODE_BACKSLASH -> return withMeta(TerminalKeys.ctrlChar('\\'))
+                KeyEvent.KEYCODE_RIGHT_BRACKET -> return withMeta(TerminalKeys.ctrlChar(']'))
             }
         }
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_DEL -> TerminalKeys.backspace()
-            KeyEvent.KEYCODE_FORWARD_DEL -> TerminalKeys.delete()
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> TerminalKeys.enter()
-            KeyEvent.KEYCODE_ESCAPE -> TerminalKeys.escape()
-            KeyEvent.KEYCODE_TAB -> TerminalKeys.tab(shift)
-            KeyEvent.KEYCODE_DPAD_UP -> TerminalKeys.arrow(TerminalKeys.Direction.UP, appCursorKeys)
-            KeyEvent.KEYCODE_DPAD_DOWN -> TerminalKeys.arrow(TerminalKeys.Direction.DOWN, appCursorKeys)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> TerminalKeys.arrow(TerminalKeys.Direction.RIGHT, appCursorKeys)
-            KeyEvent.KEYCODE_DPAD_LEFT -> TerminalKeys.arrow(TerminalKeys.Direction.LEFT, appCursorKeys)
-            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_HOME -> TerminalKeys.home(appCursorKeys)
-            KeyEvent.KEYCODE_MOVE_END -> TerminalKeys.end(appCursorKeys)
-            KeyEvent.KEYCODE_PAGE_UP -> "\u001b[5~"
-            KeyEvent.KEYCODE_PAGE_DOWN -> "\u001b[6~"
-            KeyEvent.KEYCODE_INSERT -> "\u001b[2~"
+            KeyEvent.KEYCODE_DEL -> withMeta(TerminalKeys.backspace())
+            KeyEvent.KEYCODE_FORWARD_DEL -> TerminalKeys.tildeKey(
+                3,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> withMeta(TerminalKeys.enter())
+            KeyEvent.KEYCODE_ESCAPE -> withMeta(TerminalKeys.escape())
+            KeyEvent.KEYCODE_TAB -> withMeta(TerminalKeys.tab(shift))
+            KeyEvent.KEYCODE_DPAD_UP -> modifiedArrow(TerminalKeys.Direction.UP, event)
+            KeyEvent.KEYCODE_DPAD_DOWN -> modifiedArrow(TerminalKeys.Direction.DOWN, event)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> modifiedArrow(TerminalKeys.Direction.RIGHT, event)
+            KeyEvent.KEYCODE_DPAD_LEFT -> modifiedArrow(TerminalKeys.Direction.LEFT, event)
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_HOME -> TerminalKeys.home(
+                appCursorKeys,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
+            KeyEvent.KEYCODE_MOVE_END -> TerminalKeys.end(
+                appCursorKeys,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
+            KeyEvent.KEYCODE_PAGE_UP -> TerminalKeys.tildeKey(
+                5,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
+            KeyEvent.KEYCODE_PAGE_DOWN -> TerminalKeys.tildeKey(
+                6,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
+            KeyEvent.KEYCODE_INSERT -> TerminalKeys.tildeKey(
+                2,
+                ctrlActive = ctrl,
+                altActive = alt,
+                superActive = superKey,
+                shiftActive = shift,
+            )
             else -> {
                 val unicode = event.unicodeChar
                 if (unicode != 0) {
                     val ch = unicode.toChar()
-                    if (ch >= ' ' || ch == '\t') ch.toString() else null
+                    if (ch >= ' ' || ch == '\t') withMeta(ch.toString()) else null
                 } else {
                     null
                 }
             }
         }
     }
+
+    private fun modifiedArrow(direction: TerminalKeys.Direction, event: KeyEvent): String =
+        TerminalKeys.arrow(
+            direction = direction,
+            appCursorKeys = appCursorKeys,
+            ctrlActive = event.isCtrlPressed,
+            altActive = event.isAltPressed,
+            superActive = event.isMetaPressed,
+            shiftActive = event.isShiftPressed,
+        )
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!isEnabled) return super.dispatchKeyEvent(event)

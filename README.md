@@ -16,8 +16,10 @@ terminal** implemented with a JNI shim in C.
 - Published release: **v0.5.3** (versionCode 10, versionName `0.5.3`).
 - The `main` branch contains unreleased changes after v0.5.3: per-distro
   background terminal sessions and notifications, SSH defaults for new distros,
-  automatic package-index refresh on install, and the Alpine `apk` compatibility
-  fix.
+  automatic package-index refresh on install, the Alpine `apk` compatibility
+  fix, high-contrast terminal colors, persistent per-distro terminal buffers
+  until **Clear**, a more visible key bar with **Alt**/**Super** modifiers, and
+  **Select all** selection action.
 - The version has **not** been bumped for a new release yet. See the roadmap in
   [`agents.md`](agents.md) for the next development priorities.
 
@@ -78,10 +80,18 @@ terminal** implemented with a JNI shim in C.
   screen editing, SGR with 16/256/truecolor, bold, underline, italic, and
   reverse video).
 - **Terminal input and rendering**: direct PTY input without a visible text
-  field, special-key bar (Esc, Ctrl, Tab, arrows, Ctrl+C, Keyboard), adaptive
-  rows/columns with soft-wrap reflow, pinch-to-zoom (0.6×–2.5×), manual
-  scrollback, long-press word selection with draggable handles, and
-  **Copy / Paste / Cancel** actions.
+  field; two-row special-key bar (Esc, Ctrl, Alt, Super, Tab, arrows / Ctrl+C,
+  Keyboard, Clear, Ports, Background) with explicit high-contrast colors and an
+  amber active state; sticky one-shot Ctrl/Alt/Super modifiers applied to the
+  next typed text or key-bar action (Alt/Super prefix printable text with the
+  legacy ESC Meta prefix, and special keys use xterm modifier parameters);
+  physical keyboard Ctrl/Alt/Super/Shift support; high-contrast default and
+  16/256/truecolor ANSI palette on the always-dark terminal with automatic
+  fallback for low-contrast single-sided colors; adaptive rows/columns with
+  soft-wrap reflow, pinch-to-zoom (0.6×–2.5×), manual scrollback, long-press
+  word selection with draggable handles, and **Copy / Select all / Paste /
+  Cancel** actions. **Clear** empties the screen, scrollback, and persisted
+  buffer.
 - **Sessions and background mode**:
   - Each distro has an independent `TerminalRuntime` (process, emulator state,
     port forwards) in `TerminalRuntimeRegistry`.
@@ -94,9 +104,12 @@ terminal** implemented with a JNI shim in C.
     without killing other background sessions; the navigation replaces the
     current terminal back-stack entry.
   - Background mode reduces the chance of Android killing the session, but a
-    force stop or process kill still loses the live PTY and in-memory
-    scrollback. Persisted terminal history across process death is not
-    implemented yet.
+    force stop or process kill still loses the live PTY. Each distro's main
+    terminal buffer (scrollback + screen) is persisted to app-private storage
+    while running and restored on the next terminal start, so content stays
+    until the explicit **Clear** button or shell `clear`/`reset` clears the
+    scrollback. The alternate screen (for example `vim`, `less`, or `htop`) is
+    not persisted.
 - **TCP port forwarding**: per-distro rules from an Android-side TCP port to a
   Linux-side port in PRoot's shared network namespace. Rules bind either
   `127.0.0.1` (device only) or `0.0.0.0` (local network, explicitly labelled);
@@ -113,10 +126,11 @@ terminal** implemented with a JNI shim in C.
     mounts require restarting the terminal. SAF-only folders cannot be live
     PRoot bind sources.
   - APKs can be handed to Android's system package installer from the explorer.
-- Compose UI in English: Distro Store states `NotInstalled`, `Downloading`,
-  `Verifying`, `Extracting`, `RefreshingPackageIndexes`, `Ready`,
-  `ReadyWithWarning`, and `Error`; terminal screen with colored rendering,
-  cursor, port-forward dialog, and background toggle.
+- Compose UI in English with explicit high-contrast Material 3 dark/light
+  schemes: Distro Store states `NotInstalled`, `Downloading`, `Verifying`,
+  `Extracting`, `RefreshingPackageIndexes`, `Ready`, `ReadyWithWarning`, and
+  `Error`; terminal screen with colored rendering, cursor, port-forward dialog,
+  and background toggle.
 
 ## Project structure
 
@@ -128,7 +142,9 @@ app/src/main/java/com/mdfpva/asl/
   core/rootfs/       RootfsDownloader, RootfsExtractor, RootfsCompression,
                      RootfsPaths, RootfsFileBrowser, Sha256
   core/terminal/     PtyNative (JNI), TerminalSession, TerminalEmulator,
-                     TerminalKeys, TerminalSelection, Utf8StreamDecoder
+                     TerminalKeys, TerminalSelection, TerminalPalette,
+                     TerminalHistoryStore, TerminalSnapshotCodec,
+                     Utf8StreamDecoder
   data/repository/   FileDistroRepository, PhoneStorageRepository,
                      ExplorerFileOperations, DistroFolderMountRepository
   domain/model/      Distro, DistroCatalog (Alpine, Ubuntu, Debian),
@@ -211,10 +227,11 @@ Actions release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## Tests
 
-- JVM unit tests: `gradle :app:testDebugUnitTest` — 95 test methods across 16
+- JVM unit tests: `gradle :app:testDebugUnitTest` — 117 test methods across 20
   files covering `FileMimeType`, `TcpPortForwarder`, `ProotCommandBuilder`,
   `RootfsCompression`, `RootfsExtractor`, `RootfsFileBrowser`, `RootfsPaths`,
-  `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`,
+  `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`, `TerminalPalette`,
+  `TerminalHistoryStore`, `TerminalSnapshotCodec`, `TerminalUiColors`,
   `Utf8StreamDecoder`, `TerminalMetrics`, `TerminalRuntimeRegistry`,
   `TerminalNavigationAction`, `FileDistroRepository`, and `DistroCatalog`.
 - Instrumented device tests (requires `adb`):

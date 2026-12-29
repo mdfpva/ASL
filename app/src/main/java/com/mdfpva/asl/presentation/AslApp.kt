@@ -217,6 +217,7 @@ fun AslApp(
                 onTab = terminalViewModel::sendTab,
                 onEscape = terminalViewModel::sendEscape,
                 onResize = terminalViewModel::resize,
+                onClear = terminalViewModel::clearTerminal,
                 onStartPortForward = terminalViewModel::startPortForward,
                 onStopPortForward = terminalViewModel::stopPortForward,
                 onClearPortForwardError = terminalViewModel::clearPortForwardError,

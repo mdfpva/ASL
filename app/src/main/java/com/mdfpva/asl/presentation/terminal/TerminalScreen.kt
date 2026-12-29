@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -67,8 +70,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.mdfpva.asl.core.terminal.TerminalCell
 import com.mdfpva.asl.core.terminal.TerminalEmulator
 import com.mdfpva.asl.core.terminal.TerminalKeys
+import com.mdfpva.asl.core.terminal.TerminalPalette
 import com.mdfpva.asl.core.terminal.TerminalSelection
 import com.mdfpva.asl.core.terminal.TerminalSnapshot
+import com.mdfpva.asl.core.terminal.allTerminalSelection
 import com.mdfpva.asl.core.terminal.selectedTerminalText
 import com.mdfpva.asl.core.terminal.wordSelectionAt
 import com.mdfpva.asl.core.network.PortForwardExposure
@@ -77,10 +82,10 @@ import com.mdfpva.asl.presentation.theme.AslTheme
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private val TerminalBackground = Color(TerminalCell.DEFAULT_BG)
+private val TerminalBackground = Color(TerminalUiColors.BACKGROUND)
 private val TerminalForeground = Color(TerminalCell.DEFAULT_FG)
-private val SelectionBackground = 0xFF264F78.toInt()
-private val SelectionHandleColor = Color(0xFF4FC1FF)
+private val SelectionBackground = TerminalUiColors.SELECTION_BG
+private val SelectionHandleColor = Color(TerminalUiColors.SELECTION_HANDLE)
 
 @Composable
 fun TerminalScreen(
@@ -90,6 +95,7 @@ fun TerminalScreen(
     onTab: () -> Unit,
     onEscape: () -> Unit,
     onResize: (rows: Int, cols: Int) -> Unit,
+    onClear: () -> Unit = {},
     onStartPortForward: (guestPort: Int, hostPort: Int, exposure: PortForwardExposure) -> Unit = { _, _, _ -> },
     onStopPortForward: (id: String) -> Unit = {},
     onClearPortForwardError: () -> Unit = {},
@@ -99,6 +105,8 @@ fun TerminalScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     var ctrlArmed by remember { mutableStateOf(false) }
+    var altArmed by remember { mutableStateOf(false) }
+    var superArmed by remember { mutableStateOf(false) }
     var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var scrollOffset by remember { mutableIntStateOf(0) }
@@ -111,6 +119,31 @@ fun TerminalScreen(
     val currentOnSend by rememberUpdatedState(onSend)
     val currentOnResize by rememberUpdatedState(onResize)
     val snapshot = uiState.snapshot
+
+    fun resetModifiers() {
+        ctrlArmed = false
+        altArmed = false
+        superArmed = false
+    }
+
+    fun sendModifiedText(raw: String) {
+        val encoded = TerminalKeys.encodeText(raw, ctrlArmed, altArmed, superArmed)
+        resetModifiers()
+        currentOnSend(encoded)
+    }
+
+    fun sendModifiedArrow(direction: TerminalKeys.Direction) {
+        val encoded = TerminalKeys.arrow(
+            direction = direction,
+            appCursorKeys = snapshot.appCursorKeys,
+            ctrlActive = ctrlArmed,
+            altActive = altArmed,
+            superActive = superArmed,
+        )
+        resetModifiers()
+        currentOnSend(encoded)
+    }
+
     val textStyle = remember(fontScale) {
         TextStyle(
             fontFamily = FontFamily.Monospace,
@@ -266,9 +299,7 @@ fun TerminalScreen(
         if (text.isEmpty()) return
         selection = null
         scrollOffset = 0
-        val encoded = TerminalKeys.encodeText(text, ctrlArmed)
-        if (ctrlArmed) ctrlArmed = false
-        currentOnSend(encoded)
+        sendModifiedText(text)
     }
 
     fun focusInput(showKeyboard: Boolean) {
@@ -402,9 +433,7 @@ fun TerminalScreen(
                         view.onInput = { raw ->
                             scrollOffset = 0
                             selection = null
-                            val encoded = TerminalKeys.encodeText(raw, ctrlArmed)
-                            if (ctrlArmed) ctrlArmed = false
-                            currentOnSend(encoded)
+                            sendModifiedText(raw)
                         }
                     },
                     modifier = Modifier
@@ -413,15 +442,20 @@ fun TerminalScreen(
                 )
 
                 if (selection != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
-                            .background(TerminalBackground.copy(alpha = 0.92f))
-                            .padding(2.dp),
+                            .widthIn(max = 320.dp)
+                            .background(Color(TerminalUiColors.PANEL).copy(alpha = 0.96f))
+                            .padding(4.dp),
                     ) {
                         SpecialKeyButton("Copy", true) { copySelection() }
+                        SpecialKeyButton("Select all", true) {
+                            selection = allTerminalSelection(currentSnapshot)
+                        }
                         SpecialKeyButton("Paste", uiState.isRunning) { pasteClipboard() }
                         SpecialKeyButton("Cancel", true) { selection = null }
                     }
@@ -480,65 +514,87 @@ fun TerminalScreen(
                 }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .background(Color(TerminalUiColors.PANEL))
+                    .padding(vertical = 4.dp),
             ) {
-                SpecialKeyButton("Esc", uiState.isRunning) {
-                    onEscape()
-                    focusInput(showKeyboard = false)
-                }
-                OutlinedButton(
-                    onClick = { ctrlArmed = !ctrlArmed },
-                    enabled = uiState.isRunning,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    colors = if (ctrlArmed) {
-                        ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        )
-                    } else {
-                        ButtonDefaults.outlinedButtonColors()
-                    },
-                ) { Text(text = "Ctrl") }
-                SpecialKeyButton("Tab", uiState.isRunning) {
-                    onTab()
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("←", uiState.isRunning) {
-                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.LEFT, snapshot.appCursorKeys))
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("↑", uiState.isRunning) {
-                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.UP, snapshot.appCursorKeys))
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("↓", uiState.isRunning) {
-                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.DOWN, snapshot.appCursorKeys))
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("→", uiState.isRunning) {
-                    currentOnSend(TerminalKeys.arrow(TerminalKeys.Direction.RIGHT, snapshot.appCursorKeys))
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("Ctrl+C", uiState.isRunning) {
-                    onCtrlC()
-                    focusInput(showKeyboard = false)
-                }
-                SpecialKeyButton("Keyboard", uiState.isRunning) {
-                    focusInput(showKeyboard = true)
-                }
-                SpecialKeyButton("Ports", true) {
-                    onClearPortForwardError()
-                    showPortForwards = true
-                }
-                SpecialKeyButton(
-                    if (uiState.keepInBackground) "Background: On" else "Background: Off",
-                    true,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
-                    onSetKeepInBackground(!uiState.keepInBackground)
+                    SpecialKeyButton("Esc", uiState.isRunning) {
+                        resetModifiers()
+                        onEscape()
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("Ctrl", uiState.isRunning, active = ctrlArmed) {
+                        ctrlArmed = !ctrlArmed
+                    }
+                    SpecialKeyButton("Alt", uiState.isRunning, active = altArmed) {
+                        altArmed = !altArmed
+                    }
+                    SpecialKeyButton("Super", uiState.isRunning, active = superArmed) {
+                        superArmed = !superArmed
+                    }
+                    SpecialKeyButton("Tab", uiState.isRunning) {
+                        sendModifiedText("\t")
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("←", uiState.isRunning) {
+                        sendModifiedArrow(TerminalKeys.Direction.LEFT)
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("↑", uiState.isRunning) {
+                        sendModifiedArrow(TerminalKeys.Direction.UP)
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("↓", uiState.isRunning) {
+                        sendModifiedArrow(TerminalKeys.Direction.DOWN)
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("→", uiState.isRunning) {
+                        sendModifiedArrow(TerminalKeys.Direction.RIGHT)
+                        focusInput(showKeyboard = false)
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    SpecialKeyButton("Ctrl+C", uiState.isRunning) {
+                        resetModifiers()
+                        onCtrlC()
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("Keyboard", uiState.isRunning) {
+                        focusInput(showKeyboard = true)
+                    }
+                    SpecialKeyButton("Clear", true) {
+                        resetModifiers()
+                        selection = null
+                        scrollOffset = 0
+                        onClear()
+                        focusInput(showKeyboard = false)
+                    }
+                    SpecialKeyButton("Ports", true) {
+                        onClearPortForwardError()
+                        showPortForwards = true
+                    }
+                    SpecialKeyButton(
+                        if (uiState.keepInBackground) "Background: On" else "Background: Off",
+                        true,
+                        active = uiState.keepInBackground,
+                    ) {
+                        onSetKeepInBackground(!uiState.keepInBackground)
+                    }
                 }
             }
         }
@@ -549,13 +605,41 @@ fun TerminalScreen(
 private fun SpecialKeyButton(
     label: String,
     enabled: Boolean,
+    active: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val contentColor = if (active) {
+        Color(TerminalUiColors.ACTIVE_TEXT)
+    } else if (enabled) {
+        Color(TerminalUiColors.BUTTON_TEXT)
+    } else {
+        Color(TerminalUiColors.BUTTON_DISABLED_TEXT)
+    }
+    val borderColor = when {
+        active -> TerminalUiColors.ACTIVE_BORDER
+        enabled -> TerminalUiColors.BUTTON_BORDER
+        else -> TerminalUiColors.BUTTON_DISABLED_BORDER
+    }
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-    ) { Text(text = label) }
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        border = BorderStroke(if (active) 2.dp else 1.dp, Color(borderColor)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color(if (active) TerminalUiColors.ACTIVE_BG else TerminalUiColors.BUTTON_BG),
+            contentColor = contentColor,
+            disabledContainerColor = Color(TerminalUiColors.BUTTON_BG),
+            disabledContentColor = Color(TerminalUiColors.BUTTON_DISABLED_TEXT),
+        ),
+    ) {
+        Text(
+            text = label,
+            color = contentColor,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
@@ -646,15 +730,18 @@ private fun buildTerminalText(
                     fg = bg
                     bg = tmp
                 }
+                if ((cell.fg == null || cell.bg == null) &&
+                    TerminalPalette.contrastRatio(fg, bg) < 4.5
+                ) {
+                    fg = TerminalPalette.readableForeground(bg, fg)
+                }
                 if (isCursor) {
                     val tmp = fg
                     fg = bg
                     bg = tmp
                 } else if (isSelected) {
                     bg = SelectionBackground
-                    if (fg == bg || fg == TerminalCell.DEFAULT_BG) {
-                        fg = TerminalCell.DEFAULT_FG
-                    }
+                    fg = TerminalCell.DEFAULT_FG
                 }
                 val styleStart = length
                 append(cell.ch)
@@ -754,7 +841,7 @@ private const val LINE_HEIGHT_SP = 17f
 private const val MIN_FONT_SCALE = 0.6f
 private const val MAX_FONT_SCALE = 2.5f
 
-@Preview(showBackground = true, backgroundColor = 0xFF0D1117)
+@Preview(showBackground = true, backgroundColor = 0xFF0B1220)
 @Composable
 private fun TerminalScreenPreview() {
     val previewSnapshot = remember {

@@ -44,7 +44,7 @@ class TerminalEmulatorTest {
             "${esc}[31mA${esc}[38;5;196mB${esc}[38;2;1;2;3mC${esc}[0mD",
         )
         val row = snapshot.screen[0]
-        assertEquals(0xFFCD0000.toInt(), row[0].fg)
+        assertEquals(TerminalPalette.ansi(1), row[0].fg)
         assertEquals(0xFFFF0000.toInt(), row[1].fg)
         assertEquals(0xFF010203.toInt(), row[2].fg)
         assertNull(row[3].fg)
@@ -69,7 +69,7 @@ class TerminalEmulatorTest {
         emulator.feed("abc${esc}[")
         val snapshot = emulator.feed("31mok${esc}[0m")
         assertEquals("abcok", snapshot.plainText())
-        assertEquals(0xFFCD0000.toInt(), snapshot.screen[0][3].fg)
+        assertEquals(TerminalPalette.ansi(1), snapshot.screen[0][3].fg)
     }
 
     @Test
@@ -255,4 +255,70 @@ class TerminalEmulatorTest {
         assertEquals("AB", snapshot.screen[snapshot.cursorRow].joinToString("") { it.ch.toString() }.trimEnd())
         assertEquals(2, snapshot.cursorCol)
     }
+    @Test
+    fun `ESC c reset reports cleared history`() {
+        val emulator = TerminalEmulator(3, 20)
+        emulator.feed("line")
+        assertFalse(emulator.takeHistoryCleared())
+        emulator.feed("${esc}c")
+        assertTrue(emulator.takeHistoryCleared())
+        assertFalse(emulator.takeHistoryCleared())
+    }
+
+    @Test
+    fun `CSI 3J clears scrollback and reports cleared history`() {
+        val emulator = TerminalEmulator(2, 10, maxScrollback = 10)
+        emulator.feed("1\r\n2\r\n3\r\n4\r\n5")
+        assertEquals(3, emulator.snapshot().history.size)
+        assertFalse(emulator.takeHistoryCleared())
+        val snapshot = emulator.feed("${esc}[3J")
+        assertEquals(0, snapshot.history.size)
+        assertEquals("4\n5", snapshot.plainText())
+        assertTrue(emulator.takeHistoryCleared())
+        assertFalse(emulator.takeHistoryCleared())
+    }
+
+    @Test
+    fun `restore recovers buffer colors cursor and soft wraps`() {
+        val original = TerminalEmulator(3, 10)
+        original.feed("0123456789AB${esc}[38;5;196mXY${esc}[0m")
+        val saved = original.persistableSnapshot()
+        val restored = TerminalEmulator(5, 20)
+        restored.restore(saved)
+
+        val snapshot = restored.snapshot()
+        assertEquals(saved.plainText(), snapshot.plainText())
+        assertEquals(saved.cursorRow, snapshot.cursorRow)
+        assertEquals(saved.cursorCol, snapshot.cursorCol)
+        assertEquals(TerminalPalette.ansi(196), snapshot.screen[saved.cursorRow][2].fg)
+        assertEquals(saved.screenWrapped, snapshot.screenWrapped)
+
+        restored.resize(3, 5)
+        assertEquals("01234\n56789\nABXY", restored.snapshot().plainText().trimEnd())
+    }
+
+    @Test
+    fun `persistable snapshot keeps main buffer while alternate screen is active`() {
+        val emulator = TerminalEmulator(4, 20)
+        emulator.feed("shell content${esc}[?1049h${esc}[2J${esc}[HALT")
+        assertTrue(emulator.snapshot().altScreen)
+
+        val saved = emulator.persistableSnapshot()
+        assertFalse(saved.altScreen)
+        assertEquals("shell content", saved.plainText())
+        assertEquals(0, saved.cursorRow)
+        assertEquals(13, saved.cursorCol)
+    }
+
+    @Test
+    fun `clear empties screen and scrollback`() {
+        val emulator = TerminalEmulator(2, 10)
+        emulator.feed("1\r\n2\r\n3\r\n4")
+        val cleared = emulator.clear()
+        assertEquals("", cleared.plainText())
+        assertEquals(0, cleared.history.size)
+        assertEquals(0, cleared.cursorRow)
+        assertEquals(0, cleared.cursorCol)
+    }
+
 }

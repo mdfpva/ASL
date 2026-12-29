@@ -96,6 +96,8 @@ class TerminalViewModel(
     fun sendEscape() = runtime?.sendEscape() ?: Unit
     fun resize(rows: Int, cols: Int) = runtime?.resize(rows, cols) ?: Unit
 
+    fun clearTerminal() = runtime?.clearTerminal() ?: Unit
+
     fun startPortForward(guestPort: Int, hostPort: Int, exposure: PortForwardExposure) {
         runtime?.startPortForward(guestPort, hostPort, exposure)
     }
