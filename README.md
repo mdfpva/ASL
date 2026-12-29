@@ -11,6 +11,12 @@ terminal** implemented with a JNI shim in C.
 >
 > Release and F-Droid process: [`docs/PUBLISHING.md`](docs/PUBLISHING.md)
 
+## Sponsor
+
+If you find ASL useful, you can support its development through GitHub Sponsors:
+
+[![Sponsor mdfpva](https://img.shields.io/badge/Sponsor%20mdfpva-ea4aaa?style=for-the-badge&logo=github&logoColor=white)](https://github.com/sponsors/mdfpva)
+
 ## Status
 
 - Release: **v0.6.0** (versionCode 11, versionName `0.6.0`).
