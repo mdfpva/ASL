@@ -18,6 +18,14 @@ permission listed below. All 11 packaged ELF files have 16 KB LOAD alignment.
 This does not test the loader or downloaded distributions on 16 KB devices.
 Both debug builds succeeded and each flavor's test report had 117 passing tests.
 
+`:app:lintPlayRelease` completed offline with **0 errors and 34 warnings**.
+Review the two `UnsafeNativeCodeLocation` findings for the guest Linux shims
+in assets and two `StaticFieldLeak` findings for the context and service in
+`TerminalViewModel`. These are potential issues, not confirmed leaks.
+`OldTargetApi` recommends the latest Android SDK; API 36 meets the current
+Play submission minimum. Regenerate `app/build/reports/lint-results-playRelease.html`
+for the full report on each candidate.
+
 `jarsigner` verified the archive but warned about inconsistent entry signing
 between `JarFile` and `JarInputStream`. The manifest is the last ZIP entry,
 which prevents streaming verification from reading it first. No duplicate
