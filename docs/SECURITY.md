@@ -111,10 +111,11 @@ Important:
   publication additionally requires policy compliance; the `play` flavor avoids
   the `MANAGE_EXTERNAL_STORAGE` and `REQUEST_INSTALL_PACKAGES` restricted
   permissions and disables those features at runtime.
-- F-Droid builds and signs independently from source with F-Droid's key; it
-  will not update over a GitHub-signed APK. Google Play App Signing re-signs
-  Play installs with Google's app-signing key, so Play builds cannot update
-  over GitHub/F-Droid builds either; uninstall first when switching channels.
+- The proposed F-Droid recipe requests verification of the developer-signed
+  GitHub APK. If verification succeeds, both channels can use the same signing
+  certificate. F-Droid or Google Play may otherwise use a different key.
+  Check signing compatibility before switching channels. Uninstalling deletes
+  private app data, including installed distributions; back up first.
 
 ## Verify a test APK before installing
 

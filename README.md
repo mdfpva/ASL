@@ -34,7 +34,9 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   visible key bar with **Alt**/**Super** modifiers, and **Select all**.
 - Distribution readiness: the `standard` flavor is for GitHub Releases/F-Droid
   and the `play` flavor omits Google Play restricted permissions. F-Droid
-  submission is in preparation; Google Play has not been submitted.
+  [closed the first submission](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64888)
+  because ASL needs more than six months of public maintenance. Google Play
+  submission is pending.
 - See the roadmap in [`agents.md`](agents.md) for the next development
   priorities, including the cheap-server and TV/desktop directions.
 
@@ -200,6 +202,7 @@ at build time; no prebuilt binaries are checked in.
 Requirements: JDK 17, Gradle 9.9.4, Android SDK in `~/android-sdk`
 (`platforms;android-37.2`, `build-tools;37.0.0`), and either Android NDK
 `30.0.16248370` (CI/F-Droid) or Termux clang for the local aarch64 fallback.
+The PRoot build also needs GNU Make, GNU awk and `readelf` from binutils.
 `$JAVA_HOME` must point to the JDK.
 
 ```bash

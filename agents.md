@@ -21,7 +21,10 @@ ASL is a native Android app for choosing and running Linux distributions
     per-distro terminal buffers until explicit **Clear**, a more visible key bar
     with working **Alt** and **Super** modifiers, and **Select all** in
     selection actions.
-- F-Droid and Google Play readiness (not yet submitted to either store):
+- F-Droid [MR !64888](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64888)
+  was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
+  public development remains active. Google Play has not been submitted.
+- F-Droid and Google Play readiness:
   - all native libraries and shims are compiled from checked-in sources by
     `scripts/build-native-libs.sh`, wired into Gradle as `buildNativeLibs`;
   - the `standard` flavor keeps optional all-files access and APK handoff for
@@ -309,6 +312,7 @@ proot \
 - Application ID/namespace: `com.mdfpva.asl`.
 - `minSdk 26`, `targetSdk 36`, `compileSdk 37` with minor version 2.
 - JDK 17; Gradle 9.9.4.
+- PRoot host tools: GNU Make, GNU awk and binutils (`readelf`).
 - Android SDK packages: `platforms;android-37.2` and
   `build-tools;37.0.0`.
 - Android NDK `30.0.16248370` is used in CI/F-Droid; the native build script
@@ -437,8 +441,9 @@ debug APK filename in Android Downloads and builds the `standard` flavor.
    container backup/restore.
 8. **Publishing:** validate persistent signing secrets and publish a signed
    GitHub Release when requested. F-Droid readiness now includes complete
-   native sources, source-built libraries, license notices, and a reproducible
-   offline build; submitting the `fdroiddata` recipe remains. Google Play
+   native sources, source-built libraries and license notices. For resubmission,
+   update the recipe in `docs/PUBLISHING.md` to the latest tested release and
+   verify full APK reproducibility in F-Droid CI. Google Play
    readiness includes the `play` flavor, signed AAB build path, privacy policy,
    and submission checklist in `docs/PLAY.md`; store submission still requires
    user confirmation and Play Console/store assets.

@@ -117,6 +117,21 @@ environment variables with `gradle :app:bundlePlayRelease`.
 
 ## F-Droid readiness
 
+F-Droid closed [MR !64888](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64888)
+on 2026-12-29 because ASL needs more than six months of public maintenance.
+The first commit dates to 2026-12-24; GitHub records repository creation on
+2026-12-25. Reassess eligibility from 2027-06-26 if active public maintenance
+continues. Check the [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/)
+and use the latest tested release when resubmitting.
+
+The [submission pipeline](https://gitlab.com/mdfpva/asl/-/pipelines/3260853807)
+reported metadata formatting differences and stopped the native build because
+`make` was missing. The revised example below installs GNU Make, GNU awk
+(`strtonum` in `loader-info.awk`) and binutils (`readelf`) in the `sudo`
+stage, before the builder drops privileges. Run `fdroid rewritemeta` and
+verify the full APK against the signed release in F-Droid CI before claiming
+reproducibility.
+
 Every native component is now built from checked-in source with the
 F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
 
@@ -169,10 +184,9 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    and maps source paths with `-ffile-prefix-map` for reproducibility. Locally
    validated on 2026-12-29 with the Termux clang fallback and the NDK 30
    headers: clean native builds from separate work directories produced
-   bit-identical SHA-256 values for all seven native artifacts. With `Binaries`
-   and `AllowedAPKSigningKeys` in the F-Droid recipe, F-Droid verifies the
-   reproducible build against the signed GitHub release APK and keeps the
-   developer's signature (users can switch between GitHub and F-Droid builds).
+   bit-identical SHA-256 values for all seven native artifacts. If F-Droid
+   verifies the full APK using `Binaries` and `AllowedAPKSigningKeys`, it can
+   distribute the developer-signed APK and preserve update compatibility.
 5. **Submit to `fdroiddata`:** the store texts and version changelog are in
    `fastlane/metadata/android/en-US/` (`title.txt`, `short_description.txt`,
    `full_description.txt`, `changelogs/<versionCode>.txt`). Add store graphics
@@ -202,12 +216,14 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
      - versionName: 0.6.1
        versionCode: 12
        commit: d3789c4e4f0596cfe9995d61718cd9102bc7d01d
-       prebuild:
-         - sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
-       ndk: 30.0.16248370
+       sudo:
+         - apt-get update
+         - apt-get install -y --no-install-recommends make gawk binutils
        gradle:
          - standard
        output: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
+       prebuild: sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
+       ndk: 30.0.16248370
 
    AllowedAPKSigningKeys: 0f749f957903d978cb8723bb3e7d5804ad490a7632b682f0349d2f3355e7c73c
 
