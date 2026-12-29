@@ -22,17 +22,19 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 
 ## Status
 
-- Release: **v0.6.0** (versionCode 11, versionName `0.6.0`).
-- Highlights since v0.5.3: per-distro background terminal sessions and
+- Release: **v0.6.1** (versionCode 12, versionName `0.6.1`).
+- Highlights since v0.6.0: all bundled native libraries and compatibility
+  shims are compiled from checked-in sources at build time (no prebuilt ELF
+  files), and the build is split into `standard` (GitHub/F-Droid) and `play`
+  (Google Play restricted-permission-free) flavors.
+- Earlier v0.6.0 highlights: per-distro background terminal sessions and
   notifications, SSH defaults for new distros, automatic package-index refresh
   on install, the Alpine `apk` compatibility fix, high-contrast terminal/theme
   colors, persistent per-distro terminal buffers until **Clear**, a more
   visible key bar with **Alt**/**Super** modifiers, and **Select all**.
-- Distribution readiness: all bundled native libraries and compatibility shims
-  are compiled from checked-in sources at build time (no prebuilt ELF files).
-  The `standard` flavor is for GitHub Releases/F-Droid and the `play` flavor
-  omits Google Play restricted permissions; neither store submission has been
-  published yet.
+- Distribution readiness: the `standard` flavor is for GitHub Releases/F-Droid
+  and the `play` flavor omits Google Play restricted permissions. F-Droid
+  submission is in preparation; Google Play has not been submitted.
 - See the roadmap in [`agents.md`](agents.md) for the next development
   priorities, including the cheap-server and TV/desktop directions.
 

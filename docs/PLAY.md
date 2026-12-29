@@ -158,7 +158,7 @@ date if the policy changes.
 - [x] Native libraries built from checked-in source by the build.
 - [x] Signed AAB build path and release-workflow artifact.
 - [x] Privacy policy text.
-- [x] Store text, short/full descriptions, and version 11 changelog.
+- [x] Store text, short/full descriptions, and version 12 changelog.
 - [x] 512×512 store icon.
 - [ ] Host privacy policy at a public HTTPS URL.
 - [ ] Capture phone screenshots and create the 1024×500 feature graphic.

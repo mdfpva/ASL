@@ -1,0 +1,4 @@
+ASL 0.6.1
+• Native libraries and compatibility shims are now compiled from checked-in source at build time
+• Added distribution flavors: standard (GitHub/F-Droid) and play (without restricted permissions)
+• Updated documentation and store metadata; no terminal or distro behavior changes

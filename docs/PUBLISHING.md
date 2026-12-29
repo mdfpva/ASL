@@ -171,9 +171,8 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    under `fastlane/metadata/android/en-US/images/` if available. A recipe like
    the following belongs in `fdroiddata/metadata/com.mdfpva.asl.yml` and must
    be submitted as a merge request; update the commit/version fields for each
-   release. The example below is for the next release tag that contains this
-   source-built native build (the existing `v0.6.0` tag predates it, so do not
-   submit `v0.6.0` as the source-build recipe):
+   release. The example below matches the `v0.6.1` release that introduced this
+   source-built native build (the earlier `v0.6.0` tag predates it):
 
    ```yaml
    Categories:
@@ -195,8 +194,9 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
        output: app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
    ```
 
-   Replace `0.6.1`/`12`/`v0.6.1` with the actual next version and tag, and add
-   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the
+   For future releases, replace `0.6.1`/`12`/`v0.6.1` with the new version and
+   tag, and add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+   Use the
    `standard` flavor (not `play`) for F-Droid. The `standard` flavor
    retains the optional all-files opt-in, which F-Droid permits when explained
    and disabled by default; the app must keep working without that permission.

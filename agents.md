@@ -7,8 +7,11 @@ ASL is a native Android app for choosing and running Linux distributions
 
 ### Current status
 
-- Latest release: **v0.6.0** (versionCode 11, versionName `0.6.0`).
-- Release v0.6.0 includes:
+- Latest release: **v0.6.1** (versionCode 12, versionName `0.6.1`).
+- Release v0.6.1 includes all native libraries/shims built from checked-in
+  sources, the `standard`/`play` distribution flavors, and updated
+  F-Droid/Play readiness docs and metadata. It keeps the v0.6.0 feature set.
+- Release v0.6.0 included:
   - optional per-distro background terminal sessions and notifications;
   - independent terminal sessions per distro and notification-driven switching;
   - SSH server defaults for newly installed distros;
