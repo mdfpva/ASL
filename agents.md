@@ -73,6 +73,8 @@ responsibilities, dependency injection, and unit-testable logic.
 - Prefer immutable data (`val`, data classes, and sealed state types).
 - Do not swallow exceptions; return a `Result` or emit a meaningful error.
 - Follow Kotlin naming conventions.
+- All app-provided text (UI, configuration files, error messages, and
+  comments) must be written in English.
 
 ### Compose
 
@@ -113,6 +115,12 @@ proot \
 - The glibc `linkfix` fallback copies files because Android may reject hard
   links. Preserve shadow-utils' `*.lock` link-count protocol when changing it;
   `groupadd`/`useradd` otherwise fail even though the copy succeeded.
+- Alpine's apk-tools 3.x uses `O_TMPFILE` + `linkat("/proc/self/fd/...")` for
+  cache/database writes, which PRoot cannot translate when `/proc` is mounted.
+  The musl `apkprootfix` LD_PRELOAD shim makes apk choose its regular-file
+  fallback and disables `memfd_create`; `/usr/local/sbin/apk` wraps the real
+  `/sbin/apk` and loads it. Both are installed by `prepareRootfs()` on Alpine
+  rootfs only, so existing installs are repaired on next terminal start.
 - The process environment includes `PROOT_TMP_DIR`, `PROOT_LOADER`,
   `HOME=/root`, `TERM=xterm-256color`, and a clean `PATH`.
 - Bind-mount destinations must exist inside the rootfs.
@@ -167,6 +175,10 @@ proot \
 ### Useful commands
 
 ```bash
+# Run unit tests and build the debug APK (reliable in Termux)
+ANDROID_HOME="$HOME/android-sdk" gradle :app:testDebugUnitTest :app:assembleDebug \
+  --no-daemon --console=plain
+
 # Build the debug APK
 make apk
 
@@ -184,7 +196,21 @@ bash scripts/build-pty-shim.sh
 
 # Rebuild glibc hard-link compatibility after editing linkfix.c
 bash scripts/build-linkfix.sh
+
+# Rebuild Alpine apk-tools PRoot compatibility after editing apkprootfix.c
+bash scripts/build-apkprootfix.sh
 ```
+
+### Delivery workflow
+
+- Update this file when behavior, build steps, or compatibility shims change.
+- Run the unit tests and debug build before considering a fix complete.
+- Commit each completed fix locally. Do not push unless the user asks.
+- For user testing, copy the debug APK to Android Downloads
+  (`/storage/emulated/0/Download` or `~/storage/downloads`) with a clear
+  versioned filename and report its SHA-256.
+- Do not bump the version or prepare a release until the user confirms testing
+  and asks for a release.
 
 ## Limitations
 
