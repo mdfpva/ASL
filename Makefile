@@ -1,6 +1,6 @@
 GRADLE ?= gradle
 ANDROID_HOME ?= $(HOME)/android-sdk
-VERSION := 0.5.2
+VERSION := $(shell sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)
 APK := app/build/outputs/apk/debug/app-debug.apk
 DOWNLOAD_DIR ?= /sdcard/Download
 VERSIONED_APK := $(DOWNLOAD_DIR)/asl-v$(VERSION)-debug.apk

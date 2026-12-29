@@ -5,6 +5,24 @@
 ASL is a native Android app for choosing and running Linux distributions
 (Debian, Ubuntu, and Alpine) directly on Android without root, using PRoot.
 
+### Current status
+
+- Latest published release: **v0.5.3** (versionCode 10, versionName `0.5.3`).
+- Unreleased local commits after v0.5.3 add:
+  - optional per-distro background terminal sessions and notifications;
+  - independent terminal sessions per distro and notification-driven switching;
+  - SSH server defaults for newly installed distros;
+  - automatic package-index refresh on install;
+  - the Alpine `apk-tools` PRoot compatibility shim.
+- The version is **not** bumped for a new release. Do not bump, publish, or push
+  until the user confirms testing and explicitly asks for it.
+- The next planned work is the terminal usability pass identified with the user
+  before the background/session sidequests: persisted terminal history until an
+  explicit **Clear**, a more visible key bar with working **Alt** and **Super**
+  modifiers, and **Select all** in selection actions. Investigating graphical
+  Linux environment support is a separate, larger follow-up that first needs
+  concrete failure details.
+
 ### Core requirements
 
 1. Install and run multiple Linux root filesystems.
@@ -15,6 +33,8 @@ ASL is a native Android app for choosing and running Linux distributions
    distributions with SAF-selected folders and optional Android shared-storage
    access, including safe copy/move and persistent user-selected PRoot binds.
 6. Test changes and fix regressions carefully.
+7. Keep all app-provided text (UI, configuration defaults, errors, comments)
+   in English.
 
 ## Technology
 
@@ -35,28 +55,45 @@ ASL is a native Android app for choosing and running Linux distributions
 ```
 com.mdfpva.asl/
 ├── core/
-│   ├── proot/       PRoot command construction and execution
-│   ├── rootfs/      Download, extraction, validation, and preparation
+│   ├── file/        file MIME-type detection
 │   ├── network/     TCP port forwarding
-│   └── terminal/    PTY, terminal session, emulator, keys, and selection
-├── data/repository/ FileDistroRepository
-│                    PhoneStorageRepository (SAF-granted folders)
+│   ├── proot/       PRoot command construction and execution
+│   ├── rootfs/      download, extraction, validation, preparation,
+│   │                file browsing, compression, and SHA-256
+│   └── terminal/    PTY, terminal session, emulator, keys, selection,
+│                    incremental UTF-8 decoding
+├── data/repository/ FileDistroRepository, PhoneStorageRepository,
+│                    ExplorerFileOperations, DistroFolderMountRepository
 ├── domain/
 │   ├── model/       Distro, DistroCatalog, InstallState
 │   └── repository/  DistroRepository
 └── presentation/
     ├── distrostore/ Distro Store screen and state
     ├── filebrowser/ unified explorer, distro browsing, and file previews
-    ├── terminal/    Terminal screen, input, and metrics
+    ├── terminal/    Terminal screen, input, metrics, view model,
+    │                TerminalRuntime, TerminalRuntimeRegistry,
+    │                TerminalBackgroundService
     └── theme/       Compose theme
 ```
+
+Additional project paths:
+
+- `app/src/main/cpp/`: `pty_shim.c`, `linkfix.c`, `apkprootfix.c`.
+- `app/src/main/assets/`: prebuilt `liblinkfix.aarch64.so` and
+  `libapkprootfix.aarch64.so` copied into the APK.
+- `app/src/main/jniLibs/arm64-v8a/`: PRoot, loader, talloc, android-shmem, and
+  `libpty_shim.so` extracted by Android for execution.
+- `scripts/`: native-shim and local-release build scripts.
+- `docs/PUBLISHING.md`: release signing, GitHub Actions, and F-Droid checklist.
+- `docs/SECURITY.md`: permissions, debug signing, native payloads, and why
+  debug test APKs can fail security/Play Protect scans.
 
 ### Layer responsibilities
 
 - **Presentation:** Compose UI, navigation, and ViewModels.
 - **Domain:** distro models and repository interfaces.
-- **Data:** filesystem-backed distro repository.
-- **Core:** PRoot, rootfs operations, PTY, and terminal emulator.
+- **Data:** filesystem-backed distro repository and explorer operations.
+- **Core:** PRoot, rootfs operations, networking, PTY, and terminal emulator.
 - **File manager:** show installed distro roots beside explicitly granted
   Android folders; keep operations inside those granted roots and the app-owned
   distro rootfs. Use content URIs for Android documents and safe app-owned URIs
@@ -108,41 +145,113 @@ proot \
 ```
 
 - Application ID and namespace: `com.mdfpva.asl`.
-- Alpine's minirootfs includes BusyBox; use `/bin/sh` by default.
+- Alpine's minirootfs includes BusyBox; use `/bin/sh` by default, and
+  `/bin/bash -l` for Debian/Ubuntu.
 - `-0` enables PRoot's fake-root behavior inside the container.
 - PRoot and its loader are bundled under `jniLibs/arm64-v8a`; see
   `third_party/proot/README.md`.
-- The glibc `linkfix` fallback copies files because Android may reject hard
-  links. Preserve shadow-utils' `*.lock` link-count protocol when changing it;
-  `groupadd`/`useradd` otherwise fail even though the copy succeeded.
-- Alpine's apk-tools 3.x uses `O_TMPFILE` + `linkat("/proc/self/fd/...")` for
-  cache/database writes, which PRoot cannot translate when `/proc` is mounted.
-  The musl `apkprootfix` LD_PRELOAD shim makes apk choose its regular-file
-  fallback and disables `memfd_create`; `/usr/local/sbin/apk` wraps the real
-  `/sbin/apk` and loads it. Both are installed by `prepareRootfs()` on Alpine
-  rootfs only, so existing installs are repaired on next terminal start.
 - The process environment includes `PROOT_TMP_DIR`, `PROOT_LOADER`,
   `HOME=/root`, `TERM=xterm-256color`, and a clean `PATH`.
 - Bind-mount destinations must exist inside the rootfs.
 - Android storage is mounted at `/mnt/android_storage`; `~/storage` is a
-  shortcut to it.
+  shortcut to it. With shared-storage access, Android shared storage is the
+  mount source; otherwise the app's private external-files directory is used.
+- Persistent user-selected host-to-distro bind mounts are validated by
+  `DistroFolderMountRepository`; new mounts require restarting the terminal.
+
+### Compatibility shims
+
+- **glibc hard links (Ubuntu/Debian):** Android may reject hard links with
+  `EACCES` in app data. `liblinkfix.so` (`app/src/main/cpp/linkfix.c`, loaded
+  through `LD_PRELOAD` via `/etc/ld.so.preload`) replaces `link()`/`linkat()`
+  with a copy when Android rejects the link. For copied `.lock` links it
+  emulates the link-count check used by shadow-utils so account-management
+  scripts can lock `/etc/passwd` and `/etc/group`; preserve that protocol when
+  changing the shim.
+- **Alpine `apk-tools` 3.x:** apk uses `O_TMPFILE` +
+  `linkat("/proc/self/fd/...")` for cache/database writes, which PRoot cannot
+  translate when `/proc` is mounted, causing `Permission denied` and stale
+  repository errors. The musl `LD_PRELOAD` shim
+  `libapkprootfix.aarch64.so` (`app/src/main/cpp/apkprootfix.c`) disables those
+  paths and `memfd_create` so apk chooses its regular-file fallback. A
+  `/usr/local/sbin/apk` wrapper loads the real `/sbin/apk` with the shim.
+- Both shims are installed idempotently by `prepareRootfs()` (and therefore by
+  `ensurePrepared()` when a distro is opened), repairing older installations
+  without reinstalling or touching user configuration.
+- Rebuild native shims after editing their C sources:
+  `scripts/build-pty-shim.sh`, `scripts/build-linkfix.sh` (requires guest glibc
+  headers; see the script), and `scripts/build-apkprootfix.sh` (self-contained).
 
 ### Distro Store and rootfs
 
 - Rootfs archives may use `.tar.gz` or `.tar.xz`.
-- Verify SHA256 before extraction.
+- Verify SHA-256 before extraction.
 - Validate archive paths and prevent writes through extracted symlinks.
 - Preserve file modes and safe symlinks.
-- Prepare DNS, required directories, and glibc hard-link compatibility after
-  extraction and when preparing older installed rootfs.
+- Prepare DNS, required directories, and compatibility shims after extraction
+  and when preparing older installed rootfs.
+- **SSH defaults:** a fresh extraction writes English `sshd_config` defaults
+  (`Port 8022`, `ListenAddress 0.0.0.0`, root key/password login, `UsePAM no`,
+  `StrictModes no`, keepalive settings, and the internal SFTP subsystem). This
+  is intentionally run only on fresh extraction, not in recurring
+  `prepareRootfs()`, so user-edited configs are never overwritten. ASL creates
+  the config only; it does not install or start `openssh-server` or set a root
+  password.
+- **Package-index refresh:** immediately after extraction, run
+  `DEBIAN_FRONTEND=noninteractive apt-get update` for Debian/Ubuntu or
+  `apk update` for Alpine. This refreshes indexes only (no full upgrade). On
+  failure the distro remains installed and the store reports
+  `ReadyWithWarning` with a manual retry command.
 
-### Terminal
+### Terminal sessions and background mode
 
+- Each distro has an independent `TerminalRuntime` created through
+  `TerminalRuntimeRegistry`; its runtime owns the PTY session, emulator state,
+  and TCP port forwards for that distro.
+- `TerminalViewModel` binds to `TerminalBackgroundService` and observes the
+  runtime for its distro, keyed by `terminal:<distroId>`.
+- **Background: Off** is the default. Leaving a terminal releases its runtime
+  and stops the foreground-only session.
+- **Background: On** starts the foreground service for that distro and keeps
+  its shell and port forwards alive. The ongoing notification includes the
+  distro, port-forward info (including local-network exposure), **Stop
+  session**, and navigation back to the terminal.
+- Tapping another distro's notification opens that distro's terminal by
+  replacing the current terminal back-stack entry, without killing other
+  background sessions.
+- Background mode reduces the chance of Android killing a session, but force
+  stop/process death still loses live PTYs and in-memory scrollback. Persisted
+  terminal history across process death is **not implemented yet** and is the
+  next planned terminal improvement.
 - The Java `ProcessBuilder` does not provide a PTY. Interactive sessions use
   the JNI shim in `app/src/main/cpp/pty_shim.c`.
 - Keep UTF-8 decoding incremental so characters split across reads are handled.
 - Preserve terminal state, selection, scrollback, and reflow behavior.
 - Test terminal key encoding and emulator behavior with unit tests.
+
+### Port forwarding and file explorer
+
+- Per-distro TCP rules map an Android listener port to a guest port in PRoot's
+  shared network namespace. Rules bind either `127.0.0.1` (device only) or
+  `0.0.0.0` (local network, explicitly labelled); half-closed responses are
+  preserved. Active forwards live with the terminal runtime and stop with a
+  background session.
+- The unified explorer lists installed distro roots beside SAF-granted Android
+  folders. It supports previews, create/rename/delete, recursive copy/cut/paste,
+  open-with for viewing/editing via `FileProvider` (previews refresh on return),
+  persistent bind mounts, and handing APKs to Android's package installer.
+
+### Security and scanner warnings
+
+- Debug test APKs are debuggable, signed with a local debug key, request
+  sensitive permissions (`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`,
+  foreground-service and notification permissions), and download/execute Linux
+  user space through PRoot. Play Protect and other scanners can flag them.
+- This is expected for debug builds and is not evidence of malicious code, but
+  it is not a guarantee of safety. See `docs/SECURITY.md` for the full
+  explanation, verification commands, debug-vs-release differences, and safe
+  Play Protect testing procedure. Keep that explanation explicit when
+  documenting test APK delivery.
 
 ### Build environment
 
@@ -179,17 +288,14 @@ proot \
 ANDROID_HOME="$HOME/android-sdk" gradle :app:testDebugUnitTest :app:assembleDebug \
   --no-daemon --console=plain
 
-# Build the debug APK
+# Build the debug APK and copy it to Android Downloads
 make apk
 
-# Run unit tests and build the debug APK
+# Run unit tests and build/copy the debug APK
 make verify
 
 # Run the unit tests only
 gradle :app:testDebugUnitTest --no-daemon --console=plain
-
-# Build a debug APK
-gradle :app:assembleDebug --no-daemon --console=plain
 
 # Rebuild the PTY shim after editing its C source
 bash scripts/build-pty-shim.sh
@@ -201,16 +307,23 @@ bash scripts/build-linkfix.sh
 bash scripts/build-apkprootfix.sh
 ```
 
+`Makefile` reads `versionName` from `app/build.gradle.kts` for the versioned
+debug APK filename in Android Downloads.
+
 ### Delivery workflow
 
-- Update this file when behavior, build steps, or compatibility shims change.
+- Update this file and `README.md` when behavior, build steps, or compatibility
+  shims change.
 - Run the unit tests and debug build before considering a fix complete.
 - Commit each completed fix locally. Do not push unless the user asks.
 - For user testing, copy the debug APK to Android Downloads
   (`/storage/emulated/0/Download` or `~/storage/downloads`) with a clear
   versioned filename and report its SHA-256.
-- Do not bump the version or prepare a release until the user confirms testing
-  and asks for a release.
+- Explain debug-APK security/Play Protect warnings using `docs/SECURITY.md`;
+  never present a debug build as a production release or claim it will pass
+  every scan.
+- Do not bump the version, publish a release, or prepare release artifacts until
+  the user confirms testing and asks for a release.
 
 ## Limitations
 
@@ -219,6 +332,10 @@ bash scripts/build-apkprootfix.sh
 - PRoot adds overhead, and large downloads, extraction, and builds can be slow.
 - Access to shared Android storage is limited by Android's storage model.
 - The app currently targets arm64-v8a.
+- Graphical Linux environments are not supported yet and need diagnosis before
+  implementation.
+- Terminal scrollback persistence across process death, Alt/Super modifiers,
+  and Select all are not implemented yet.
 
 ## Quality checklist
 
@@ -233,14 +350,24 @@ bash scripts/build-apkprootfix.sh
 
 1. **Core app (`v0.5.2`):** distro installation, PRoot, persistent terminal,
    Android storage integration, and Compose UI are implemented.
-2. **Polish:** unified, privacy-first file manager (in progress; installed
-   distro roots alongside user-granted Android folders) and local/LAN TCP port
-   forwarding MVP.
-3. **Advanced:** graphical Linux applications, distro marketplace, and
+2. **Release `v0.5.3`:** unified privacy-first file explorer (installed distro
+   roots beside user-granted Android folders, external editing, APK handoff,
+   persistent binds) and TCP port forwarding MVP are implemented.
+3. **Post-`v0.5.3` reliability work (unreleased):** optional background
+   terminal with port forwards, per-distro sessions and notification switching,
+   SSH defaults for new installs, automatic package-index refresh, and the
+   Alpine `apk` PRoot fix.
+4. **Next terminal usability pass:** persist terminal content until an explicit
+   **Clear**, make the special-key bar more visible, add working **Alt** and
+   **Super** modifiers, and add **Select all** to selection actions.
+5. **Graphics investigation:** diagnose a concrete failed graphical-environment
+   attempt before designing a supported approach; keep it separate from the
+   terminal usability pass.
+6. **Advanced:** graphical Linux applications, distro marketplace, and
    container backup/restore.
-4. **Publishing:** validate persistent signing secrets and publish a signed
-   GitHub Release. F-Droid still requires complete native sources, a
-   reproducible build, and a `fdroiddata` build recipe.
+7. **Publishing:** validate persistent signing secrets and publish a signed
+   GitHub Release when requested. F-Droid still requires complete native
+   sources, a reproducible build, and a `fdroiddata` build recipe.
 
 ### File manager direction
 

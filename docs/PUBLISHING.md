@@ -1,5 +1,17 @@
 # Publishing
 
+For APK signing identities, requested permissions, debug-vs-release scanner
+behaviour, and why debug test builds can trigger Play Protect warnings, see
+[`SECURITY.md`](SECURITY.md).
+
+## Debug test builds
+
+Debug APKs handed over during development are **not releases**. They are
+debuggable, signed by a local debug keystore, and may be flagged by security
+scanners. Copy them to Android Downloads with a versioned filename, report
+their SHA-256, and do not bump the app version, create a release tag, or
+publish them as production artifacts unless the user explicitly asks.
+
 ## GitHub Releases
 
 Pushing a version tag (`v*`) runs unit tests and then builds a signed release
@@ -69,14 +81,16 @@ values in chat or commit them to Git.
 To publish a release after the secrets are configured:
 
 ```sh
+# Replace with the next version after updating versionCode/versionName in
+# app/build.gradle.kts (the Makefile reads versionName from there).
+NEXT_VERSION=v0.5.4
 git push origin main
-git tag -a v0.5.2 -m "ASL v0.5.2"
-git push origin v0.5.2
+git tag -a "v$NEXT_VERSION" -m "ASL v$NEXT_VERSION"
+git push origin "v$NEXT_VERSION"
 ```
 
-Use the next version tag for subsequent releases. The workflow intentionally
-fails if the signing secrets are absent; it will not publish a changing debug
-key or an unsigned APK.
+The workflow intentionally fails if the signing secrets are absent; it will
+not publish a changing debug key or an unsigned APK.
 
 ## F-Droid readiness
 
@@ -96,9 +110,10 @@ Before submission, address these source/reproducibility requirements:
    required for an offline F-Droid build.
 3. Audit every bundled native library (including libtalloc and
    libandroid-shmem), add all required source and license notices, and ensure
-   `libpty_shim.so` and `liblinkfix.aarch64.so` are built from the
-   checked-in C sources using the F-Droid-provided NDK/toolchain, rather than
-   being accepted as opaque binary inputs.
+   `libpty_shim.so`, `liblinkfix.aarch64.so`, and
+   `libapkprootfix.aarch64.so` are built from the checked-in C sources
+   (`pty_shim.c`, `linkfix.c`, `apkprootfix.c`) using the F-Droid-provided
+   NDK/toolchain, rather than being accepted as opaque binary inputs.
 4. Test a clean F-Droid-style build with network access disabled after source
    and dependencies have been fetched, and verify that the produced APK is
    reproducible and contains no unexpected proprietary components.

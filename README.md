@@ -4,141 +4,220 @@ ASL is an Android app built with Kotlin and Jetpack Compose that runs Linux
 distributions (arm64-v8a) without root, using **PRoot** and a custom **PTY
 terminal** implemented with a JNI shim in C.
 
-> Full specification, technical decisions, and roadmap: [`agents.md`](agents.md).
+> Technical specification, decisions, and roadmap: [`agents.md`](agents.md)
+>
+> APK signing, permissions, and security-scanner warnings:
+> [`docs/SECURITY.md`](docs/SECURITY.md)
+>
+> Release and F-Droid process: [`docs/PUBLISHING.md`](docs/PUBLISHING.md)
 
-## Features (v0.5.2)
+## Status
+
+- Published release: **v0.5.3** (versionCode 10, versionName `0.5.3`).
+- The `main` branch contains unreleased changes after v0.5.3: per-distro
+  background terminal sessions and notifications, SSH defaults for new distros,
+  automatic package-index refresh on install, and the Alpine `apk` compatibility
+  fix.
+- The version has **not** been bumped for a new release yet. See the roadmap in
+  [`agents.md`](agents.md) for the next development priorities.
+
+## Features
 
 - **Distro Store** with three Linux distributions (arm64-v8a):
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
   - **Ubuntu Base 26.04.1** (~35 MB, `.tar.gz`, `apt` + `bash`)
   - **Debian 13 (trixie)** (~35 MB, `.tar.xz`, rootfs from `proot-distro`)
-- Downloads with progress, SHA256 verification, and `.tar.gz`/`.tar.xz`
+- Downloads with progress, SHA-256 verification, and `.tar.gz`/`.tar.xz`
   extraction in pure Kotlin (`commons-compress` + `xz` + `Os.symlink/chmod`),
   with protection against path traversal and intermediate symlinks, plus
   automatic removal of a single top-level directory (used by the Debian
   `proot-distro` rootfs). Tar hard links are recreated with `Os.link`; if
   Android rejects them (`EACCES` in app data, e.g. Ubuntu), they are copied
   while preserving their mode.
-- glibc compatibility for Ubuntu/Debian: a small `liblinkfix.so` library
-  (`app/src/main/cpp/linkfix.c`, loaded through `LD_PRELOAD` via
-  `/etc/ld.so.preload` inside the rootfs) replaces `link()`/`linkat()` with a
-  copy when the kernel rejects hard links. Without it, `dpkg`/`apt` cannot
-  create `/var/lib/dpkg/status-old`. For copied `.lock` links, it also emulates
-  the link-count check used by shadow-utils so account-management scripts can
-  safely lock `/etc/passwd` and `/etc/group`. It is applied during installation
-  and when opening the terminal (`ensurePrepared`), including for existing
-  rootfs installations.
-- Per-distro installation under `filesDir/distros/<id>`, with a version marker
-  in `filesDir/meta/<id>.version`; per-distro state management (install, open
-  terminal, and delete with confirmation).
-- PRoot wrapper (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`, bind
-  mounts for `/dev`, `/proc`, and `/sys`, `-w /root`, `-0`; interactive
+- **Package-manager compatibility inside PRoot**:
+  - glibc (Ubuntu/Debian): `liblinkfix.so` (`app/src/main/cpp/linkfix.c`,
+    loaded through `LD_PRELOAD` via `/etc/ld.so.preload`) replaces
+    `link()`/`linkat()` with a copy when Android rejects hard links. Without
+    it, `dpkg`/`apt` cannot create `/var/lib/dpkg/status-old`. For copied
+    `.lock` links it emulates the link-count check used by shadow-utils so
+    account-management scripts can lock `/etc/passwd` and `/etc/group`.
+  - Alpine: `libapkprootfix.aarch64.so` (`app/src/main/cpp/apkprootfix.c`) is a
+    musl `LD_PRELOAD` shim loaded by the `/usr/local/sbin/apk` wrapper. It
+    disables `apk-tools` 3.x's `O_TMPFILE`/`linkat("/proc/self/fd/...")` and
+    `memfd_create` paths, which PRoot cannot translate with `/proc` mounted,
+    so `apk update/add/fix/upgrade` use the regular-file fallback instead of
+    failing with `Permission denied`.
+  - Both compatibility fixes are applied during installation and by
+    `ensurePrepared()`/`prepareRootfs()` when opening a distro, so existing
+    installations are repaired without reinstalling.
+- **First-install setup**:
+  - New distro rootfs files get ASL's English `sshd_config` defaults
+    (`Port 8022`, `ListenAddress 0.0.0.0`, root key/password login, `UsePAM no`,
+    `StrictModes no`, SFTP subsystem). Existing or user-edited configs are not
+    overwritten on normal startup. This creates the config only; it does not
+    install or start `openssh-server` and does not set a root password.
+  - After extraction, the app runs `DEBIAN_FRONTEND=noninteractive apt-get
+    update` for Debian/Ubuntu or `apk update` for Alpine. If refresh fails, the
+    distro remains installed and the store reports `ReadyWithWarning` with the
+    command to retry manually.
+- **Per-distro storage and state** under `filesDir/distros/<id>` with a version
+  marker in `filesDir/meta/<id>.version`; install, open terminal, browse files,
+  and delete with confirmation per distro.
+- **PRoot wrapper** (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`,
+  bind mounts for `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; interactive
   `/bin/bash -l` on Ubuntu/Debian and `/bin/sh -l` (BusyBox ash) on Alpine.
 - **Android storage**: the app's private external-files directory
   (`Android/data/com.mdfpva.asl/files`, via `getExternalFilesDir`) is mounted at
-  `/mnt/android_storage` in every distro, with a `~/storage` shortcut. No
-  special permissions are required; the directory is created if needed.
-- PRoot bundled in the APK (`jniLibs/arm64-v8a`, `useLegacyPackaging = true`),
-  with its loader passed through `PROOT_LOADER` and a clean `PATH`/environment.
-- Interactive terminal: JNI PTY shim (`app/src/main/cpp/pty_shim.c`),
+  `/mnt/android_storage` in every distro with a `~/storage` shortcut. When the
+  user explicitly grants Android's all-files access, shared storage is used for
+  this mount instead and persistent user-selected PRoot bind mounts become
+  available.
+- **Interactive terminal**: JNI PTY shim (`app/src/main/cpp/pty_shim.c`),
   `TerminalSession` on `Dispatchers.IO`, and `TerminalEmulator` (cursor grid,
   2,000-line scrollback, alternate screen `?1049h/l`, scroll regions, line and
   screen editing, SGR with 16/256/truecolor, bold, underline, italic, and
   reverse video).
-- Direct PTY input (Android and physical keyboards): `TerminalInputView`
-  captures input through a custom `InputConnection` without a visible text
-  field, sends each key/composition delta without autocorrect, handles
-  Backspace/Enter/arrows/Delete/Home/End, and provides a special-key bar (Esc,
-  Ctrl, Tab, arrows, Ctrl+C, Keyboard). Supports interactive Vim/nano use.
-- Adaptive terminal: rows and columns measured with `TextMeasurer`
-  (`TerminalMetrics`), soft-wrap reflow on rotation/resize, pinch-to-zoom
-  (0.6×–2.5×), manual scrollback, and rendering of visible lines only.
-- Terminal text selection/copy/paste: long-press to select a word, draggable
-  handles to adjust the selection (with edge auto-scroll), a contextual
-  **Copy / Paste / Cancel** bar, and paste from the Android clipboard.
-- Persistent history: `HISTFILE=/root/.bash_history` (bash uses
-  `PROMPT_COMMAND=history -a`; BusyBox ash saves on exit with a graceful
-  session shutdown).
+- **Terminal input and rendering**: direct PTY input without a visible text
+  field, special-key bar (Esc, Ctrl, Tab, arrows, Ctrl+C, Keyboard), adaptive
+  rows/columns with soft-wrap reflow, pinch-to-zoom (0.6×–2.5×), manual
+  scrollback, long-press word selection with draggable handles, and
+  **Copy / Paste / Cancel** actions.
+- **Sessions and background mode**:
+  - Each distro has an independent `TerminalRuntime` (process, emulator state,
+    port forwards) in `TerminalRuntimeRegistry`.
+  - **Background: Off** is the default: leaving a terminal stops its
+    foreground-only session.
+  - **Background: On** starts a foreground service that keeps that distro's
+    shell and port forwards alive and shows a per-distro ongoing notification
+    with **Stop session**. Android 13+ asks for notification permission.
+  - Tapping a distro notification switches the visible terminal to that distro
+    without killing other background sessions; the navigation replaces the
+    current terminal back-stack entry.
+  - Background mode reduces the chance of Android killing the session, but a
+    force stop or process kill still loses the live PTY and in-memory
+    scrollback. Persisted terminal history across process death is not
+    implemented yet.
+- **TCP port forwarding**: per-distro rules from an Android-side TCP port to a
+  Linux-side port in PRoot's shared network namespace. Rules bind either
+  `127.0.0.1` (device only) or `0.0.0.0` (local network, explicitly labelled);
+  active forwards stay with a background session and stop with it. Half-closed
+  responses are preserved.
+- **Unified file explorer**:
+  - Installed distro roots appear as folders beside explicitly granted Android
+    folders on the explorer home.
+  - Browse distro and SAF folder contents; preview text/images safely; create
+    folders; rename, delete, recursive copy/cut/paste; open files with external
+    apps/editors through a `FileProvider` and refresh the preview on return.
+  - Optional all-files access enables shared-storage browsing and real-path
+    persistent PRoot bind mounts into empty non-system distro folders; new
+    mounts require restarting the terminal. SAF-only folders cannot be live
+    PRoot bind sources.
+  - APKs can be handed to Android's system package installer from the explorer.
 - Compose UI in English: Distro Store states `NotInstalled`, `Downloading`,
-  `Verifying`, `Extracting`, `Ready`, and `Error`; terminal screen with colored
-  rendering, cursor, and pinch-to-zoom.
+  `Verifying`, `Extracting`, `RefreshingPackageIndexes`, `Ready`,
+  `ReadyWithWarning`, and `Error`; terminal screen with colored rendering,
+  cursor, port-forward dialog, and background toggle.
 
 ## Project structure
 
 ```
 app/src/main/java/com/mdfpva/asl/
+  core/file/         file MIME-type detection
+  core/network/      TCP port forwarding
   core/proot/        ProotCommandBuilder, ProotExecutor
   core/rootfs/       RootfsDownloader, RootfsExtractor, RootfsCompression,
-                     RootfsPaths, Sha256
+                     RootfsPaths, RootfsFileBrowser, Sha256
   core/terminal/     PtyNative (JNI), TerminalSession, TerminalEmulator,
                      TerminalKeys, TerminalSelection, Utf8StreamDecoder
-  data/repository/   FileDistroRepository
+  data/repository/   FileDistroRepository, PhoneStorageRepository,
+                     ExplorerFileOperations, DistroFolderMountRepository
   domain/model/      Distro, DistroCatalog (Alpine, Ubuntu, Debian),
                      InstallState
   domain/repository/ DistroRepository
-  presentation/      AslApp (NavHost), distrostore/, terminal/,
-                     TerminalInputView, TerminalMetrics, theme/
+  presentation/      AslApp (NavHost), distrostore/, filebrowser/,
+                     terminal/ (screen, input, metrics, runtime, background
+                     service, runtime registry), theme/
   AppContainer.kt    Manual dependency injection + AslApplication
-app/src/main/cpp/    pty_shim.c, linkfix.c (glibc hard-link compatibility)
-app/src/main/assets/ liblinkfix.aarch64.so (built by build-linkfix.sh)
+app/src/main/cpp/    pty_shim.c, linkfix.c (glibc hard-link compatibility),
+                     apkprootfix.c (Alpine apk-tools/PRoot compatibility)
+app/src/main/assets/ liblinkfix.aarch64.so, libapkprootfix.aarch64.so
 app/src/main/jniLibs/arm64-v8a/  libproot*.so, libtalloc.so,
                                  libandroid-shmem.so, libpty_shim.so
-scripts/             build-pty-shim.sh, build-linkfix.sh
+scripts/             build-pty-shim.sh, build-linkfix.sh,
+                     build-apkprootfix.sh, build-local-release-apk.sh
 third_party/proot/   PRoot provenance, patches, license (GPL-2.0), and binaries
+docs/                PUBLISHING.md, SECURITY.md
 ```
 
 ## Build
 
 Requirements: JDK 17, Gradle 9.9.4, Android SDK in `~/android-sdk`
-(`platforms;android-36`, `platforms;android-37.2`, `build-tools;37.0.0`),
-Termux clang to rebuild the PTY shim, and `$JAVA_HOME` pointing to the JDK.
+(`platforms;android-37.2`, `build-tools;37.0.0`), Termux clang to rebuild native
+shims, and `$JAVA_HOME` pointing to the JDK.
 
 ```bash
-# Build and copy the APK to /sdcard/Download (recommended)
+# Unit tests + debug APK (recommended on Termux, low-memory safe)
+ANDROID_HOME="$HOME/android-sdk" gradle :app:testDebugUnitTest :app:assembleDebug \
+  --no-daemon --console=plain
+
+# Build/copy the versioned debug APK to Downloads (Makefile reads versionName)
 make apk
 
-# Unit tests + build/copy the APK
+# Unit tests + build/copy of the debug APK
 make verify
 
-# Open the installer for the versioned APK (Termux)
+# Open the versioned APK in the Android installer (Termux)
 make open
 
-# Manual alternative:
-export ANDROID_HOME="$HOME/android-sdk"
-gradle :app:testDebugUnitTest :app:assembleDebug --console=plain
+# Manual install helper
+cp app/build/outputs/apk/debug/app-debug.apk /storage/emulated/0/Download/asl-debug.apk
+termux-open /storage/emulated/0/Download/asl-debug.apk
 
-# PTY shim (only needed after editing pty_shim.c)
+# Rebuild native shims after editing their C sources
 bash scripts/build-pty-shim.sh
-
-# glibc hard-link compatibility (only needed after editing linkfix.c; requires
-# guest glibc headers — see the header in scripts/build-linkfix.sh)
-bash scripts/build-linkfix.sh
-
-# Install without adb
-cp app/build/outputs/apk/debug/app-debug.apk /sdcard/Download/asl-debug.apk
-termux-open /sdcard/Download/asl-debug.apk
+bash scripts/build-linkfix.sh      # requires guest glibc headers; see script
+bash scripts/build-apkprootfix.sh  # no guest sysroot required
 ```
 
 `gradle.properties` is tuned for low-memory devices (`-Xmx1536m`, 768 MB
-metaspace, no persistent daemon, two workers).
+metaspace, no persistent daemon, two workers). Debug test APKs are signed with
+the local debug key and are debuggable; see [`docs/SECURITY.md`](docs/SECURITY.md)
+before installing or sharing them.
+
+## Security and scanner warnings
+
+Development test APKs intentionally use a local debug signing key and
+`android:debuggable="true"`, and the app requests sensitive permissions
+(`MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, foreground-service
+permissions, notification permission) and executes downloaded Linux user space
+via PRoot. Play Protect and other scanners can therefore report a debug test
+APK as harmful/unknown. That is **not** evidence of malware, but it is also
+not a guarantee of safety. The full explanation, verification commands, debug
+vs release differences, and safe Play Protect testing procedure are in
+[`docs/SECURITY.md`](docs/SECURITY.md).
+
+Release builds are not debuggable and are signed with the persistent GitHub
+Actions release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## Publishing
 
 - GitHub Releases: see [`docs/PUBLISHING.md`](docs/PUBLISHING.md). `v*` tags
-  run tests and publish a signed APK with checksums; a persistent key must be
-  configured in GitHub Actions secrets.
+  run tests and publish a signed release APK with a `SHA256SUMS` file; a
+  persistent key must be configured in GitHub Actions secrets.
 - F-Droid: initial metadata is in `fastlane/metadata/android/en-US/`. Original
-  code is licensed under AGPL-3.0-or-later (see `LICENSE`). Before submission,
-  the prebuilt native binaries must be replaced/audited and a reproducible
-  source build prepared.
+  code is licensed AGPL-3.0-or-later (see `LICENSE`). Before submission, all
+  bundled native binaries must be rebuilt/audited from source and a
+  reproducible build prepared.
 
 ## Tests
 
-- JVM unit tests: `gradle :app:testDebugUnitTest` — 72 tests covering
-  `RootfsPaths`, `RootfsCompression`, `RootfsExtractor`, `TerminalEmulator`,
-  `TerminalKeys`, `TerminalSelection`, `TerminalMetrics`, `Utf8StreamDecoder`,
-  `ProotCommandBuilder`, `FileDistroRepository`, and `DistroCatalog`.
-- Instrumented device tests (requires adb):
+- JVM unit tests: `gradle :app:testDebugUnitTest` — 95 test methods across 16
+  files covering `FileMimeType`, `TcpPortForwarder`, `ProotCommandBuilder`,
+  `RootfsCompression`, `RootfsExtractor`, `RootfsFileBrowser`, `RootfsPaths`,
+  `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`,
+  `Utf8StreamDecoder`, `TerminalMetrics`, `TerminalRuntimeRegistry`,
+  `TerminalNavigationAction`, `FileDistroRepository`, and `DistroCatalog`.
+- Instrumented device tests (requires `adb`):
   `app/src/androidTest/.../MvpDeviceTest.kt` — real Alpine installation,
   non-interactive PRoot command, and PTY terminal.
 
@@ -149,3 +228,4 @@ metaspace, no persistent daemon, two workers).
 - Alpine Linux minirootfs — Alpine Linux Development Team.
 - Ubuntu Base rootfs — Canonical Ltd. (`cdimage.ubuntu.com`).
 - Debian rootfs — `termux/proot-distro` project (GPL-2.0).
+- ASL application code and native shims — AGPL-3.0-or-later.
