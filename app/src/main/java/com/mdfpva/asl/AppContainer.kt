@@ -82,6 +82,9 @@ class AppContainer(context: Context) {
             glibcCompatLibrary = {
                 appContext.assets.open("liblinkfix.aarch64.so").use { it.readBytes() }
             },
+            apkCompatLibrary = {
+                appContext.assets.open("libapkprootfix.aarch64.so").use { it.readBytes() }
+            },
             prootExecutor = prootExecutor,
         )
     }

@@ -64,7 +64,10 @@ class RootfsExtractorTest {
         libc.writeText("fake libc")
         val compat = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
 
-        RootfsExtractor(compatLibrary = { compat }).prepareRootfs(rootfs)
+        RootfsExtractor(
+            compatLibrary = { compat },
+            apkCompatLibrary = { error("Alpine compatibility must not be requested for glibc") },
+        ).prepareRootfs(rootfs)
 
         val library = File(rootfs, "usr/local/lib/liblinkfix.so")
         assertTrue(library.isFile)
@@ -79,21 +82,71 @@ class RootfsExtractorTest {
     }
 
     @Test
-    fun `prepareRootfs does not inject compatibility into musl rootfs`() {
-        val rootfs = tempDir("asl-alpine")
+    fun `prepareRootfs does not inject compatibility into non-Alpine musl rootfs`() {
+        val rootfs = tempDir("asl-musl")
         File(rootfs, "etc").mkdirs()
         File(rootfs, "bin").mkdirs()
         File(rootfs, "bin/busybox").writeText("fake busybox")
-        var requested = false
+        var glibcRequested = false
+        var apkRequested = false
 
-        RootfsExtractor(compatLibrary = {
-            requested = true
-            byteArrayOf(1)
-        }).prepareRootfs(rootfs)
+        RootfsExtractor(
+            compatLibrary = {
+                glibcRequested = true
+                byteArrayOf(1)
+            },
+            apkCompatLibrary = {
+                apkRequested = true
+                byteArrayOf(1)
+            },
+        ).prepareRootfs(rootfs)
 
-        assertFalse(requested)
+        assertFalse(glibcRequested)
+        assertFalse(apkRequested)
         assertFalse(File(rootfs, "etc/ld.so.preload").exists())
         assertFalse(File(rootfs, "usr/local/lib/liblinkfix.so").exists())
+        assertFalse(File(rootfs, "usr/local/lib/asl/libapkprootfix.so").exists())
+        assertFalse(File(rootfs, "usr/local/sbin/apk").exists())
+    }
+
+    @Test
+    fun `prepareRootfs installs Alpine apk compatibility into Alpine rootfs`() {
+        val rootfs = tempDir("asl-alpine")
+        File(rootfs, "etc/apk").mkdirs()
+        File(rootfs, "etc/alpine-release").writeText("3.25.1\n")
+        val repositories = File(rootfs, "etc/apk/repositories")
+        repositories.writeText("https://example.invalid/main\n")
+        val shim = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
+
+        RootfsExtractor(
+            compatLibrary = { error("glibc compatibility must not be requested for Alpine") },
+            apkCompatLibrary = { shim },
+        ).prepareRootfs(rootfs)
+
+        val library = File(rootfs, "usr/local/lib/asl/libapkprootfix.so")
+        assertArrayEquals(shim, library.readBytes())
+        val wrapper = File(rootfs, "usr/local/sbin/apk")
+        assertTrue(wrapper.isFile)
+        val script = wrapper.readText()
+        assertTrue(script.startsWith("#!/bin/sh\n"))
+        assertTrue(script.contains("LD_PRELOAD=\"/usr/local/lib/asl/libapkprootfix.so"))
+        assertTrue(script.contains("exec /sbin/apk \"\$@\""))
+        assertFalse(File(rootfs, "etc/ld.so.preload").exists())
+        assertEquals("https://example.invalid/main\n", repositories.readText())
+    }
+
+    @Test
+    fun `prepareRootfs refreshes Alpine compatibility on existing installs`() {
+        val rootfs = tempDir("asl-alpine-existing")
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "etc/alpine-release").writeText("3.25.1\n")
+
+        RootfsExtractor(apkCompatLibrary = { "old shim".toByteArray() }).prepareRootfs(rootfs)
+        RootfsExtractor(apkCompatLibrary = { "new shim".toByteArray() }).prepareRootfs(rootfs)
+
+        val library = File(rootfs, "usr/local/lib/asl/libapkprootfix.so")
+        assertArrayEquals("new shim".toByteArray(), library.readBytes())
+        assertTrue(File(rootfs, "usr/local/sbin/apk").isFile)
     }
 
     @Test

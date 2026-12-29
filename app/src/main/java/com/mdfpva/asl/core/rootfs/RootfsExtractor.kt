@@ -36,6 +36,13 @@ class RootfsExtractor(
      * It is loaded only inside glibc rootfs files (never Alpine/musl).
      */
     private val compatLibrary: (() -> ByteArray)? = null,
+    /**
+     * Compatibility shim for Alpine's apk-tools 3.x under PRoot. The library
+     * disables O_TMPFILE/linkat("/proc/self/fd/...") and memfd_create so apk
+     * uses its regular-file fallback when /proc is bind-mounted. Installed only
+     * inside Alpine rootfs files (musl).
+     */
+    private val apkCompatLibrary: (() -> ByteArray)? = null,
 ) {
 
     fun extract(archive: File, targetDir: File): Flow<Float?> = flow {
@@ -147,6 +154,7 @@ class RootfsExtractor(
             "127.0.0.1 localhost\n::1 localhost\n",
         )
         installGlibcCompat(rootfsDir)
+        installAlpineCompat(rootfsDir)
     }
 
     /**
@@ -199,6 +207,66 @@ class RootfsExtractor(
             val path = File(rootfsDir, relative).toPath()
             Files.isRegularFile(path) || Files.isSymbolicLink(path)
         }
+    }
+
+    /**
+     * Alpine apk-tools 3.x tries O_TMPFILE + linkat("/proc/self/fd/...") for
+     * cache/database writes. PRoot cannot translate that path when /proc is
+     * mounted, producing "Permission denied" on update/add/fix/upgrade.
+     * Install a musl LD_PRELOAD shim and an apk wrapper that loads it.
+     * Runs idempotently from [prepareRootfs] so existing installs are repaired.
+     */
+    private fun installAlpineCompat(rootfsDir: File) {
+        if (!isAlpineRootfs(rootfsDir)) return
+        val bytes = apkCompatLibrary?.invoke() ?: return
+        val library = File(rootfsDir, APK_COMPAT_LIBRARY_PATH)
+        ensureCompatParentDirs(rootfsDir, APK_COMPAT_LIBRARY_PATH)
+        writeManagedFile(library, bytes, 0b111_101_101)
+        val wrapper = File(rootfsDir, APK_WRAPPER_PATH)
+        ensureCompatParentDirs(rootfsDir, APK_WRAPPER_PATH)
+        writeManagedFile(wrapper, APK_WRAPPER_SCRIPT.toByteArray(), 0b111_101_101)
+    }
+
+    private fun isAlpineRootfs(rootfsDir: File): Boolean {
+        val candidates = listOf(
+            "etc/alpine-release",
+            "sbin/apk",
+            "usr/bin/apk",
+            "lib/apk/db/installed",
+        )
+        return candidates.any { relative ->
+            val path = File(rootfsDir, relative).toPath()
+            Files.isRegularFile(path) || Files.isSymbolicLink(path)
+        }
+    }
+
+    private fun ensureCompatParentDirs(rootfsDir: File, relativePath: String) {
+        val parts = relativePath.split('/')
+        var current = rootfsDir
+        for (index in 0 until parts.size - 1) {
+            current = File(current, parts[index])
+            val path = current.toPath()
+            if (Files.isSymbolicLink(path) || !current.exists() || !current.isDirectory) {
+                deleteIfExistsOrEmpty(current)
+                current.mkdirs()
+            }
+            chmod(current, 0b111_101_101)
+        }
+    }
+
+    private fun writeManagedFile(file: File, bytes: ByteArray, mode: Int) {
+        file.parentFile?.mkdirs()
+        val path = file.toPath()
+        if (Files.isSymbolicLink(path) || file.isDirectory) {
+            deleteIfExistsOrEmpty(file)
+        }
+        try {
+            file.writeBytes(bytes)
+        } catch (_: IOException) {
+            file.delete()
+            file.writeBytes(bytes)
+        }
+        chmod(file, mode)
     }
 
     /**
@@ -388,6 +456,20 @@ class RootfsExtractor(
     }
 
     private companion object {
+        const val APK_COMPAT_LIBRARY_PATH = "usr/local/lib/asl/libapkprootfix.so"
+        const val APK_WRAPPER_PATH = "usr/local/sbin/apk"
+
+        val APK_WRAPPER_SCRIPT = """
+            #!/bin/sh
+            # ASL PRoot compatibility wrapper for Alpine apk-tools 3.x.
+            case ":${'$'}{LD_PRELOAD:-}:" in
+              *:/usr/local/lib/asl/libapkprootfix.so:*) ;;
+              *) LD_PRELOAD="/usr/local/lib/asl/libapkprootfix.so${'$'}{LD_PRELOAD:+:${'$'}LD_PRELOAD}" ;;
+            esac
+            export LD_PRELOAD
+            exec /sbin/apk "${'$'}@"
+        """.trimIndent() + "\n"
+
         val SSHD_CONFIG = """
             # High port required by PRoot (no real root privileges)
             Port 8022

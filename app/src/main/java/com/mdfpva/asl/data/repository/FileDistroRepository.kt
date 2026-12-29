@@ -30,7 +30,11 @@ class FileDistroRepository(
     private val baseDir: File,
     private val downloader: RootfsDownloader = RootfsDownloader(),
     glibcCompatLibrary: (() -> ByteArray)? = null,
-    private val extractor: RootfsExtractor = RootfsExtractor(compatLibrary = glibcCompatLibrary),
+    apkCompatLibrary: (() -> ByteArray)? = null,
+    private val extractor: RootfsExtractor = RootfsExtractor(
+        compatLibrary = glibcCompatLibrary,
+        apkCompatLibrary = apkCompatLibrary,
+    ),
     private val sha256: (File) -> String = Sha256::ofFile,
     private val prootExecutor: ProotExecutor? = null,
 ) : DistroRepository {
