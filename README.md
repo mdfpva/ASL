@@ -260,6 +260,11 @@ the local debug key and are debuggable; see [`docs/SECURITY.md`](docs/SECURITY.m
 before installing or sharing them. ASL Debug (`com.mdfpva.asl.debug`)
 installs alongside ASL and has its own distributions and settings.
 
+For Play screenshots, `gradle :app:assemblePlayPreview` builds a
+non-debuggable APK with the release UI and the name **ASL**. It updates
+the local ASL Debug installation and shares its data. See
+[`docs/PLAY.md`](docs/PLAY.md) before installing.
+
 ## Security and scanner warnings
 
 Development test APKs intentionally use a local debug signing key and

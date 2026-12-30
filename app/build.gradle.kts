@@ -73,6 +73,14 @@ android {
                 "proguard-rules.pro",
             )
         }
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            // Reuse the local test installation and its distributions for store captures.
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+        }
     }
 
     compileOptions {
@@ -94,6 +102,12 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("preview").withFlavor("distribution" to "standard")) { variant ->
+        variant.enable = false
     }
 }
 

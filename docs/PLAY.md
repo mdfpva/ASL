@@ -98,6 +98,21 @@ compare it with the intended upload certificate.
 Restrict Play ABI packaging to `arm64-v8a` and verify the resulting splits
 and Play device catalog before distribution.
 
+## Local store capture
+
+Run `gradle :app:assemblePlayPreview` for a non-debuggable Play APK with
+the official launcher name, icon and release UI. The result is
+`app/build/outputs/apk/play/preview/app-play-preview.apk`. It uses the
+local debug certificate and `com.mdfpva.asl.debug` so it updates ASL Debug
+and keeps its data. Both installed icons can say ASL; choose Open in the
+installer. Do not upload this APK or a preview bundle to Google Play.
+
+The local v0.6.2 capture APK was aligned and signed again after importing
+the native libraries from the verified Play release AAB. All three DEX
+files, eight native files and the policy matched the AAB byte for byte.
+A fresh Termux build can produce different native files. Verify any new
+capture APK against the corresponding release. Test Play delivery separately.
+
 ## Play build flavor
 
 The `play` flavor is the only variant suitable for Google Play:
