@@ -56,6 +56,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep test installs and their private Linux data separate from releases.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             // GitHub releases must be signed with a persistent key provided

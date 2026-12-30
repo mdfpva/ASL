@@ -247,7 +247,8 @@ bash scripts/build-apkprootfix.sh
 `gradle.properties` is tuned for low-memory devices (`-Xmx1536m`, 768 MB
 metaspace, no persistent daemon, two workers). Debug test APKs are signed with
 the local debug key and are debuggable; see [`docs/SECURITY.md`](docs/SECURITY.md)
-before installing or sharing them.
+before installing or sharing them. ASL Debug (`com.mdfpva.asl.debug`)
+installs alongside ASL and has its own distributions and settings.
 
 ## Security and scanner warnings
 

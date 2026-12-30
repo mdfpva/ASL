@@ -317,7 +317,9 @@ proot \
 
 ### Build environment
 
-- Application ID/namespace: `com.mdfpva.asl`.
+- Release application ID and namespace: `com.mdfpva.asl`. Both debug flavors
+  use `com.mdfpva.asl.debug` (ASL Debug) with separate data. Never present
+  debug builds as updates to a release installation.
 - `minSdk 26`, `targetSdk 36`, `compileSdk 37` with minor version 2.
 - JDK 17; Gradle 9.9.4.
 - PRoot host tools: GNU Make, GNU awk and binutils (`readelf`).

@@ -94,7 +94,8 @@ The `play` flavor is the only variant suitable for Google Play:
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | declared | declared |
 | `POST_NOTIFICATIONS` | declared | declared |
 
-The Play flavor shares `applicationId = "com.mdfpva.asl"` and the same
+Both release flavors share `applicationId = "com.mdfpva.asl"`. Debug builds
+use `com.mdfpva.asl.debug` for separate installation. The Play flavor shares the same
 `versionCode`/`versionName` with the standard flavor. Feature availability is
 controlled by `app/src/play/res/values/features.xml` vs
 `app/src/standard/res/values/features.xml`; the repositories and explorer

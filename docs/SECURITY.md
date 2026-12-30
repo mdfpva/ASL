@@ -102,10 +102,11 @@ Verify the source, commit, file hash, signer, and permissions before installing.
 
 Important:
 
-- Debug and release APKs cannot update over each other because they use
-  different signing keys. Switching requires uninstalling the old build, which
-  removes app data and installed distributions. Do not publish debug builds as
-  production releases.
+- Current debug builds install alongside releases as ASL Debug
+  (`com.mdfpva.asl.debug`) with separate private data. Older debug builds used
+  the release package name with a different signature. Never uninstall a
+  working installation to try a debug APK: uninstalling deletes its private
+  distributions. Use a matching release signature for in-place updates.
 - A release build removes the debuggable flag and uses a stable signing
   identity, but **no build is guaranteed to pass every scanner**. Store
   publication additionally requires policy compliance; the `play` flavor avoids
