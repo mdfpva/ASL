@@ -14,6 +14,8 @@ android {
         targetSdk = 36
         versionCode = 12
         versionName = "0.6.1"
+        // AndroidX also ships other ABIs, but only arm64 has the complete runtime.
+        ndk { abiFilters += "arm64-v8a" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,7 +95,7 @@ android {
 
 val generatedNativeDir = layout.buildDirectory.dir("generated/native").get().asFile
 
-val buildNativeLibs by tasks.registering(Exec::class) {
+val buildNativeLibs = tasks.register<Exec>("buildNativeLibs") {
     group = "build"
     description = "Builds bundled native libraries and shims from checked-in sources."
     inputs.dir(file("src/main/cpp"))
@@ -108,15 +110,25 @@ val buildNativeLibs by tasks.registering(Exec::class) {
     // ANDROID_HOME/ANDROID_NDK* are inherited for NDK discovery on CI/F-Droid.
 }
 
+val privacyAssets = layout.buildDirectory.dir("generated/privacy").get().asFile
+val packagePrivacyPolicy = tasks.register<Sync>("packagePrivacyPolicy") {
+    from(rootProject.file("docs/PRIVACY.md"))
+    into(privacyAssets)
+}
+
 android.sourceSets.getByName("main") {
-    jniLibs.srcDir(File(generatedNativeDir, "jniLibs"))
-    assets.srcDir(File(generatedNativeDir, "assets"))
+    jniLibs.directories.add(File(generatedNativeDir, "jniLibs").absolutePath)
+    assets.directories.add(File(generatedNativeDir, "assets").absolutePath)
+    assets.directories.add(privacyAssets.absolutePath)
 }
 
 tasks.named("preBuild").configure {
-    dependsOn(buildNativeLibs)
+    dependsOn(buildNativeLibs, packagePrivacyPolicy)
 }
 tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets")) {
+        dependsOn(packagePrivacyPolicy)
+    }
     if (name.startsWith("merge") && (name.endsWith("JniLibFolders") || name.endsWith("Assets"))) {
         dependsOn(buildNativeLibs)
     }

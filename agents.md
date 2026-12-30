@@ -27,6 +27,11 @@ ASL is a native Android app for choosing and running Linux distributions
 - Google Play Console account created (user confirmed). **Production blocked**
   as of 2026-12-29. No Play submission confirmed. See the release checks below
   and `docs/PLAY.md` for evidence and outstanding work.
+- Local changes after v0.6.1: both flavors filter native libraries to
+  `arm64-v8a`, disable Android backup and exclude private data from device
+  transfer. Distro Store → Privacy policy reads a bundled copy of
+  `docs/PRIVACY.md`. Keep that file accurate when data flows change.
+  `scripts/check-android-package.py` checks APK/AAB contents in CI.
 - F-Droid and Google Play readiness:
   - all native libraries and shims are compiled from checked-in sources by
     `scripts/build-native-libs.sh`, wired into Gradle as `buildNativeLibs`;
@@ -382,10 +387,10 @@ until verified. A signed bundle alone does not establish Play eligibility.
   binaries and subsequent package installs. PRoot runs native code. Do not
   assume the VM/interpreter exception applies. Preserve the rootless `standard`
   flavor when addressing Play-specific requirements.
-- [ ] Limit Play delivery to `arm64-v8a`. Inspect the final AAB and Play device
+- [ ] Confirm `arm64-v8a` filtering in the final signed AAB and Play device
   catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
-- [ ] Make the privacy policy accessible in the app and at a public HTTPS
-  URL. Reconcile Android backup, terminal history, automatic package-index
+- [ ] Verify the offline privacy dialog on device and publish the same revision
+  at a public HTTPS URL. Reconcile Android backup, terminal history, automatic package-index
   refresh and third-party network requests with the policy and Data safety.
 - [ ] Run both flavors' tests and debug builds plus `:app:lintPlayRelease`.
   After explicit release authorization, verify the exact signed `playRelease`

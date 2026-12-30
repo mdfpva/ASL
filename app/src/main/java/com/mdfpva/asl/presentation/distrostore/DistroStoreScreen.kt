@@ -31,10 +31,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,6 +48,9 @@ import com.mdfpva.asl.domain.model.InstallState
 import com.mdfpva.asl.domain.model.isInProgress
 import com.mdfpva.asl.presentation.theme.AslTheme
 import java.util.Locale
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +64,7 @@ fun DistroStoreScreen(
 ) {
     var pendingUninstallId by rememberSaveable { mutableStateOf<String?>(null) }
     var showLegalNotices by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -89,10 +95,11 @@ fun DistroStoreScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Choose a Linux distribution to install and run locally, " +
-                            "without root, via PRoot. Everything you install is stored only on this device.",
+                            "without root, via PRoot. Installation downloads files and refreshes package indexes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    TextButton(onClick = { showPrivacy = true }) { Text("Privacy policy") }
                 }
             }
 
@@ -106,6 +113,27 @@ fun DistroStoreScreen(
                 )
             }
         }
+    }
+
+    if (showPrivacy) {
+        val assets = LocalContext.current.assets
+        val policy by produceState("Loading privacy policy…", assets) {
+            value = withContext(Dispatchers.IO) {
+                try {
+                    assets.open("PRIVACY.md").bufferedReader().use { it.readText() }
+                        .replace("**", "").replace("`", "").replace("## ", "")
+                        .substringAfter('\n').trim()
+                } catch (_: IOException) {
+                    "Could not load the policy. Visit https://github.com/mdfpva/ASL/blob/main/docs/PRIVACY.md"
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text("ASL Privacy Policy") },
+            text = { Text(policy, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Close") } },
+        )
     }
 
     if (showLegalNotices) {

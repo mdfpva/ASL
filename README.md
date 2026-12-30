@@ -155,11 +155,18 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
     `REQUEST_INSTALL_PACKAGES`; SAF-granted folders and app-private storage
     remain available, while shared-storage access and APK handoff UI are
     hidden or disabled.
+- **Privacy (development builds after v0.6.1)**: read the offline policy
+  under Distro Store → Privacy policy. Android backup is disabled and ASL
+  requests exclusion from device transfers. Export important files before
+  uninstalling or switching phones.
 - **Native code from source**: PRoot, its loader, talloc, libandroid-shmem,
   `libpty_shim.so`, `liblinkfix.aarch64.so`, and `libapkprootfix.aarch64.so`
   are built by `scripts/build-native-libs.sh`, which Gradle runs before
   packaging. The script uses Android NDK `30.0.16248370` when available and
   falls back to Termux clang targeting `aarch64-linux-android26`.
+  Both flavors restrict packaging to `arm64-v8a`. Run
+  `python3 scripts/check-android-package.py <apk-or-aab>` to check the native
+  payload and compare the embedded policy with `docs/PRIVACY.md`.
 
 ## Project structure
 

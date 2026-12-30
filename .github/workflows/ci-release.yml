@@ -49,12 +49,7 @@ jobs:
           AAPT2="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/37.0.0/aapt2"
           STANDARD="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
           PLAY="app/build/outputs/apk/play/debug/app-play-debug.apk"
-          for apk in "$STANDARD" "$PLAY"; do
-            listing="$(unzip -Z1 "$apk")"
-            grep -qx 'lib/arm64-v8a/libproot.so' <<<"$listing"
-            grep -qx 'assets/liblinkfix.aarch64.so' <<<"$listing"
-            grep -qx 'assets/libapkprootfix.aarch64.so' <<<"$listing"
-          done
+          python3 scripts/check-android-package.py "$STANDARD" "$PLAY"
           standard_permissions="$("$AAPT2" dump permissions "$STANDARD")"
           play_permissions="$("$AAPT2" dump permissions "$PLAY")"
           grep -q 'MANAGE_EXTERNAL_STORAGE' <<<"$standard_permissions"
@@ -124,6 +119,7 @@ jobs:
           AAB="app/build/outputs/bundle/playRelease/app-play-release.aab"
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/37.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          python3 scripts/check-android-package.py "$APK" "$AAB"
           jarsigner -verify "$AAB" >/dev/null
 
       - name: Prepare release assets and checksums

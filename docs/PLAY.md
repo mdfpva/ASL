@@ -4,7 +4,46 @@ ASL is **not submitted to Google Play yet**. This document prepares the
 technical build and the Play Console declarations. Do not upload or roll out a
 release until the user confirms testing and explicitly asks for it.
 
-## Assessment — 2026-12-29: blocked for production
+## Development changes — 2026-12-30
+
+The changes below apply to the working source. The published v0.6.1 AAB
+still has the issues recorded in the historical assessment.
+
+Local validation: both debug builds and 117 tests per flavor passed. The two
+APKs and Play debug AAB passed the package checker, and bundletool validated
+the debug AAB. Release lint reported zero errors and 35 warnings, including
+the expected ChromeOS x86_64 warning for the arm64-only build. Device testing
+and validation of a future signed release remain pending.
+
+- Both flavors now filter ABIs to `arm64-v8a`. Check future packages with
+  `python3 scripts/check-android-package.py <apk-or-aab>` and confirm Play
+  device eligibility after upload.
+- Distro Store → Privacy policy displays the bundled `docs/PRIVACY.md`
+  offline. Android backup is disabled and Android 12+ extraction rules
+  exclude the app's data from cloud backup and device transfer. Review
+  the backup and DNS disclosures before publishing the same policy online.
+- The feature graphic is ready for review. Capture actual Play-flavor screens
+  on a test phone: the Distro Store and a terminal with no sensitive history.
+- The terminal factory uses `applicationContext`; `onCleared` releases the
+  runtime, clears the service reference and unbinds. Check these paths on a
+  device when testing rotation and background sessions. The two asset shims
+  are for guest glibc/musl, not Android JNI. Verify guest tools after updates.
+
+### Draft for Play developer support (not sent)
+
+> ASL (com.mdfpva.asl) is a rootless terminal for Android. The app bundle
+> contains PRoot, its loader and compatibility libraries. When the user
+> selects a Linux distribution, ASL downloads a checksum-verified archive
+> from an external distribution source. It contains native ARM64 ELF binaries
+> and shared libraries. PRoot translates system calls; the CPU executes the
+> native code directly. ASL runs a package-index refresh on installation.
+> Users can then install further native binaries via apt or apk inside Linux.
+> The Play flavor does not install Android packages or update ASL externally.
+> Does this model comply with the executable-code provisions of Device and
+> Network Abuse? If delivery of the base filesystem through Play is required,
+> how does the policy apply to user-initiated package installation afterward?
+
+## Assessment of v0.6.1 — 2026-12-29: blocked for production
 
 The user confirmed account creation. Account verification, app registration,
 Play App Signing and testing status have not been independently verified.
@@ -148,7 +187,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    `full_description.txt`, `changelogs/<versionCode>.txt`). Add the required
    graphics under `fastlane/metadata/android/en-US/images/`:
    - `icon.png`: 512×512 32-bit PNG (a matching 512×512 icon is checked in);
-   - `featureGraphic.png`: 1024×500 PNG/JPEG banner (still to be supplied);
+   - `featureGraphic.png`: 1024×500 RGB PNG banner (checked in);
    - `phoneScreenshots/1.png`, `2.png`, ...: at least 2 phone screenshots
      (PNG/JPEG, 16:9 or 9:16, 320–3840 px; still to be captured on device);
    - optionally 7-inch/10-inch tablet screenshots in
@@ -199,15 +238,17 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 
 - [x] Play Console account created (user confirmed).
 - [x] `play` flavor omits all-files access and APK installation permissions.
-- [ ] Resolve external executable delivery policy and restrict ABI delivery.
+- [ ] Resolve executable delivery policy and confirm the signed bundle's ABI splits.
 - [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.
 - [x] ASL's native runtime and shims are built from checked-in source.
 - [x] Signed AAB build path and release-workflow artifact.
 - [x] Privacy policy text.
 - [x] Store text, short/full descriptions, and version 12 changelog.
 - [x] 512×512 store icon.
-- [ ] Review backup and data flows, update the policy and provide it in-app and online.
-- [ ] Capture phone screenshots and create the 1024×500 feature graphic.
+- [x] Package the updated privacy policy offline and configure backup exclusions.
+- [ ] Verify the policy on device, publish the current revision online and complete Data safety.
+- [x] Create the 1024×500 feature graphic.
+- [ ] Capture at least two phone screenshots.
 - [ ] Create Play Console app, enroll Play App Signing, complete
       declarations/questionnaires.
 - [ ] Internal testing, applicable closed testing, production access and user approval.

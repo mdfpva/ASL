@@ -1,6 +1,6 @@
 # ASL Privacy Policy
 
-Effective date: December 29, 2026
+Effective date: December 30, 2026
 
 ASL ("Android Linux Environment", package `com.mdfpva.asl`) is a local Linux
 environment app developed by mdfpva. This policy explains what data the app
@@ -25,7 +25,13 @@ ASL stores the following locally on your device:
 - temporary files created while downloading, extracting, or running Linux
   programs.
 
-This data is removed when you clear the app's storage or uninstall the app.
+This build disables Android app backup and requests exclusion from device
+transfer. Older versions allowed backups. Device manufacturers may handle
+transfers differently. Save important files yourself before switching devices.
+Clearing app storage or uninstalling removes local private data. Files copied
+to shared folders, earlier backups and copies sent elsewhere can remain.
+Terminal output may include secrets. Use Clear in each terminal to remove
+its saved buffer; shell history inside the distribution is separate.
 Installed distributions may also contain files you create inside Linux, and
 removing a distribution from the Distro Store deletes its root filesystem.
 
@@ -40,6 +46,11 @@ ASL uses the network only for functionality you request:
   - Ubuntu Base (`cdimage.ubuntu.com`)
   - Debian rootfs published by the Termux `proot-distro` project on GitHub
     (`github.com`)
+- **Package indexes and DNS:** installation automatically runs `apt-get update`
+  or `apk update`. Package mirrors receive requests for repository metadata.
+  The default Linux DNS settings use Cloudflare (1.1.1.1) and Google
+  (8.8.8.8), which can receive domain queries. Network services can see
+  your IP address and requested resources. Repository protocols may vary.
 - **Linux package managers and user commands:** after installation, programs
   you run inside a distribution (for example `apk`, `apt`, `curl`, `ssh`, git
   clones, or web servers) may connect to repositories, servers, or devices
@@ -88,5 +99,6 @@ will be reflected in the app's store listing or release notes where required.
 
 ## Contact
 
-Questions about this policy can be sent through the public issue tracker:
+For private questions, email miguelvazandre@outlook.com. Do not post passwords,
+terminal logs or personal information on the public issue tracker:
 https://github.com/mdfpva/ASL/issues
