@@ -99,6 +99,6 @@ will be reflected in the app's store listing or release notes where required.
 
 ## Contact
 
-For private questions, email miguelvazandre@outlook.com. Do not post passwords,
+For private questions, email mdfpva@outlook.com. Do not post passwords,
 terminal logs or personal information on the public issue tracker:
 https://github.com/mdfpva/ASL/issues
