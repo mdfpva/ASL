@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets
 data class PhoneStorageRoot(
     val uri: String,
     val name: String,
+    val isAppStorage: Boolean = false,
 )
 
 data class PhoneStorageEntry(
@@ -26,6 +27,7 @@ data class PhoneStorageEntry(
     val isDirectory: Boolean,
     val isFile: Boolean,
     val sizeBytes: Long,
+    val canLink: Boolean = false,
 )
 
 /**
@@ -47,7 +49,12 @@ class PhoneStorageRepository(context: Context) {
                 roots + sharedStorageRoots().map { directory ->
                     PhoneStorageRoot(sharedStorageUri(directory), sharedStorageName(directory))
                 }
-            } else roots
+            } else {
+                val privateDir = appContext.getExternalFilesDir(null)
+                if (privateDir == null) roots else listOf(
+                    PhoneStorageRoot(sharedStorageUri(privateDir), "ASL storage", isAppStorage = true),
+                ) + roots
+            }
         }
 
     fun addTree(uri: Uri): Result<PhoneStorageRoot> = runCatching {
@@ -86,6 +93,7 @@ class PhoneStorageRepository(context: Context) {
             if (!directory.isDirectory || !directory.canRead()) {
                 throw IOException("This shared-storage folder is not readable.")
             }
+            val linkAllowed = hasAllFilesAccess()
             return@runCatching directory.listFiles().orEmpty().map { child ->
                 PhoneStorageEntry(
                     sharedStorageUri(child),
@@ -93,6 +101,7 @@ class PhoneStorageRepository(context: Context) {
                     child.isDirectory,
                     child.isFile,
                     if (child.isFile) child.length() else 0L,
+                    canLink = linkAllowed && child.isDirectory,
                 )
             }.sortedWith(compareBy<PhoneStorageEntry> { !it.isDirectory }.thenBy { it.name.lowercase() })
         }
@@ -154,6 +163,7 @@ class PhoneStorageRepository(context: Context) {
         validateName(newName)
         if (uriString.startsWith(FILE_URI_PREFIX)) {
             val item = file(uriString)
+            if (isRoot(item)) throw IOException("Cannot rename a storage root.")
             if (!item.canWrite() || !File(item.parentFile, newName).let { !it.exists() && item.renameTo(it) }) {
                 throw IOException("Could not rename this shared-storage item.")
             }
@@ -167,7 +177,7 @@ class PhoneStorageRepository(context: Context) {
     fun delete(uriString: String): Result<Unit> = runCatching {
         if (uriString.startsWith(FILE_URI_PREFIX)) {
             val item = file(uriString)
-            if (sharedStorageRoots().any { it.canonicalFile == item.canonicalFile } || !item.deleteRecursively()) {
+            if (isRoot(item) || !item.deleteRecursively()) {
                 throw IOException("Could not delete this shared-storage item.")
             }
             return@runCatching
@@ -179,11 +189,11 @@ class PhoneStorageRepository(context: Context) {
 
     fun rootInfo(uriString: String): PhoneStorageRoot? = runCatching {
         if (uriString.startsWith(FILE_URI_PREFIX)) {
-            if (!hasAllFilesAccess()) return@runCatching null
             val root = file(uriString)
             if (!root.isDirectory || !root.canRead()) return@runCatching null
-            val volumeRoot = sharedStorageRoots().any { it.canonicalFile == root.canonicalFile }
-            if (!volumeRoot && !root.isDirectory) return@runCatching null
+            if (root == appContext.getExternalFilesDir(null)?.canonicalFile) {
+                return@runCatching PhoneStorageRoot(uriString, "ASL storage", isAppStorage = true)
+            }
             return@runCatching PhoneStorageRoot(uriString, sharedStorageName(root))
         }
         val uri = Uri.parse(uriString)
@@ -254,17 +264,15 @@ class PhoneStorageRepository(context: Context) {
         return entries.sortedWith(compareBy<PhoneStorageEntry> { !it.isDirectory }.thenBy { it.name.lowercase() })
     }
 
-    private fun file(uriString: String): java.io.File {
-        if (!hasAllFilesAccess()) {
-            throw IOException("Allow shared-storage access in Android settings first.")
-        }
-        val target = java.io.File(Uri.parse(uriString).path ?: "").canonicalFile
-        val allowed = sharedStorageRoots().map { it.canonicalFile }
-        if (allowed.none { target == it || target.toPath().startsWith(it.toPath()) }) {
-            throw IOException("This path is outside shared storage.")
-        }
-        return target
-    }
+    private fun allowedRoots(): List<File> = if (hasAllFilesAccess()) sharedStorageRoots()
+        else listOfNotNull(appContext.getExternalFilesDir(null))
+
+    internal fun isRoot(target: File): Boolean =
+        target == appContext.getExternalFilesDir(null)?.canonicalFile ||
+            allowedRoots().any { it.canonicalFile == target }
+
+    internal fun file(uriString: String): File =
+        checkedStoragePath(File(Uri.parse(uriString).path ?: throw IOException("Invalid path.")), allowedRoots())
 
     private fun sharedStorageRoots(): List<File> {
         val externalRoot = Environment.getExternalStorageDirectory()
@@ -289,7 +297,7 @@ class PhoneStorageRepository(context: Context) {
         }
 
     private fun sharedStorageUri(directory: File): String =
-        FILE_URI_PREFIX + directory.absolutePath
+        Uri.fromFile(directory).toString()
 
     private fun hasAllFilesAccess(): Boolean =
         allFilesAccessSupported &&

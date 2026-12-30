@@ -159,6 +159,14 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   under Distro Store → Privacy policy. Android backup is disabled and ASL
   requests exclusion from device transfers. Export important files before
   uninstalling or switching phones.
+- **File exchange:** without all-files access, open **ASL storage** in the
+  explorer to access `~/storage` across distributions. Copy and paste files
+  between that folder and Android folders selected in the system picker.
+  Copies are independent; live mounts and APK installation are unavailable
+  in the Play flavor.
+- **Terminal:** use **Start session** after stopping a visible session.
+  **Clear** removes scrollback while keeping the active line for common
+  shell prompts. It does not submit input or erase the shell's history file.
 - **Native code from source**: PRoot, its loader, talloc, libandroid-shmem,
   `libpty_shim.so`, `liblinkfix.aarch64.so`, and `libapkprootfix.aarch64.so`
   are built by `scripts/build-native-libs.sh`, which Gradle runs before

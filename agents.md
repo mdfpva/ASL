@@ -193,6 +193,9 @@ proot \
 - Android storage is mounted at `/mnt/android_storage`; `~/storage` is a
   shortcut to it. With shared-storage access, Android shared storage is the
   mount source; otherwise the app's private external-files directory is used.
+  The explorer exposes the latter as **ASL storage** for copying files to
+  and from SAF folders. Keep file operations confined to that root when
+  all-files access is unavailable. Copies do not sync with the original.
 - Persistent user-selected host-to-distro bind mounts are validated by
   `DistroFolderMountRepository`; new mounts require restarting the terminal.
 
@@ -259,6 +262,10 @@ proot \
 - Tapping another distro's notification opens that distro's terminal by
   replacing the current terminal back-stack entry, without killing other
   background sessions.
+- Stopping the visible session replaces inactive input controls with
+  **Start session**. Reattach to a fresh runtime for the same distro only
+  on request. PTY shutdown uses interrupt then EOF; never type an `exit`
+  command into a user's shell history.
 - **Persisted terminal buffer:** `TerminalRuntime` loads and saves the main
   buffer (scrollback + screen, cells, colors, flags, soft-wrap markers, cursor)
   per distro through `TerminalHistoryStore` and `TerminalSnapshotCodec` in
@@ -267,7 +274,9 @@ proot \
   loads and writes share one ordered worker so a clear cannot be overtaken by
   an older save. Restoring keeps the main buffer even if the previous session
   ended on the alternate screen. **Clear** resets the emulator and removes the
-  saved file; shell `clear` (`CSI 3J`) and `reset` (`ESC c`) also clear
+  saved file. The toolbar retains a recognized active prompt line locally,
+  including pending input, without sending keystrokes to the PTY.
+  Shell `clear` (`CSI 3J`) and `reset` (`ESC c`) also clear
   scrollback and the persisted buffer. Force stop/process death still loses the
   live PTY, but the last saved main buffer is restored the next time that
   distro's terminal starts. Alternate-screen contents (`vim`, `less`, `htop`)

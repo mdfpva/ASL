@@ -2,12 +2,8 @@ package com.mdfpva.asl.data.repository
 
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
-import android.os.Build
-import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
-import com.mdfpva.asl.R
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,8 +42,7 @@ class ExplorerFileOperations(
 ) {
     private val appContext = context.applicationContext
     private val resolver = appContext.contentResolver
-    private val allFilesAccessSupported =
-        appContext.resources.getBoolean(R.bool.feature_all_files_access)
+    private val phoneStorage = PhoneStorageRepository(appContext)
     private val _clipboard = MutableStateFlow<ExplorerClipboard?>(null)
     val clipboard: StateFlow<ExplorerClipboard?> = _clipboard.asStateFlow()
 
@@ -242,7 +237,7 @@ class ExplorerFileOperations(
             ExplorerStorage.ANDROID -> {
                 val deleted = if (isSharedFileUri(ref.uri)) {
                     val file = checkedSharedFile(ref.uri)
-                    sharedStorageRoots().none { it.canonicalFile == file.canonicalFile } && file.deleteRecursively()
+                    !phoneStorage.isRoot(file) && file.deleteRecursively()
                 } else document(ref.uri).delete()
                 if (!deleted) throw IOException("Copied the item, but could not remove the original.")
             }
@@ -320,33 +315,9 @@ class ExplorerFileOperations(
         return resolved
     }
 
-    private fun checkedSharedFile(uri: String): File {
-        if (!allFilesAccessSupported ||
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
-            !Environment.isExternalStorageManager()
-        ) {
-            throw IOException("Shared-storage permission is not enabled.")
-        }
-        val target = File(Uri.parse(uri).path ?: "").canonicalFile
-        val roots = sharedStorageRoots().map { it.canonicalFile }
-        if (roots.none { target == it || target.toPath().startsWith(it.toPath()) }) {
-            throw IOException("Path is outside shared storage.")
-        }
-        return target
-    }
-
-    private fun sharedStorageRoots(): List<File> {
-        val primary = Environment.getExternalStorageDirectory()
-        val volumes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            appContext.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
-                runCatching { volume.directory }.getOrNull()
-            }
-        } else listOf(primary)
-        return (volumes + primary).filter { it.isDirectory }
-            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
-    }
+    private fun checkedSharedFile(uri: String): File = phoneStorage.file(uri)
 
     private fun isSharedFileUri(uri: String) = uri.startsWith("file://")
-    private fun sharedUri(file: File) = "file://" + file.absolutePath
+    private fun sharedUri(file: File) = Uri.fromFile(file).toString()
     private fun join(parent: String, name: String) = if (parent.isEmpty()) name else "$parent/$name"
 }

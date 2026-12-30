@@ -106,8 +106,10 @@ fun ExplorerHomeScreen(
             ) {
                 item(key = "privacy-note") {
                     Text(
-                        "Browse Linux distributions and Android shared storage together. " +
-                            "Folder access stays limited to your choices unless you opt in below.",
+                        if (uiState.phoneFolders.any { it.isAppStorage }) {
+                            "Copy files from selected folders to ASL storage to use them in ~/storage. " +
+                                "Selected Android folders cannot be mounted directly."
+                        } else "Browse distributions and Android folders you have granted access to.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -144,10 +146,14 @@ fun ExplorerHomeScreen(
                 items(uiState.phoneFolders, key = { "phone-${it.uri}" }) { folder ->
                     RootRow(
                         title = folder.name,
-                        subtitle = "Android shared storage · user-selected",
+                        subtitle = when {
+                            folder.isAppStorage -> "~/storage · shared by all ASL distributions"
+                            folder.uri.startsWith("file://") -> "Android shared storage"
+                            else -> "Android folder · user-selected"
+                        },
                         leading = "▱",
                         onClick = { onOpenPhoneFolder(folder) },
-                        actionLabel = "Remove",
+                        actionLabel = if (folder.uri.startsWith("file://")) "" else "Remove",
                         onAction = { onRemovePhoneFolder(folder.uri) },
                     )
                 }
@@ -264,7 +270,7 @@ private fun RootRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onAction) { Text(actionLabel) }
+        if (actionLabel.isNotEmpty()) TextButton(onClick = onAction) { Text(actionLabel) }
     }
     HorizontalDivider()
 }

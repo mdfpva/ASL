@@ -303,7 +303,7 @@ private fun PhoneDirectory(
                     onCopy = { onCopy(entry) },
                     onCut = { onCut(entry) },
                     onOpenWith = if (entry.isFile) ({ onOpenWith(entry) }) else null,
-                    onLinkFolder = if (entry.isDirectory && entry.uri.startsWith("file://")) {
+                    onLinkFolder = if (entry.canLink) {
                         { onLinkFolder(entry) }
                     } else null,
                 )
