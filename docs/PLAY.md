@@ -4,6 +4,21 @@ ASL is **not submitted to Google Play yet**. This document prepares the
 technical build and the Play Console declarations. Do not upload or roll out a
 release until the user confirms testing and explicitly asks for it.
 
+## Signed release verification — 2026-12-30
+
+[ASL v0.6.2](https://github.com/mdfpva/ASL/releases/tag/v0.6.2), code 13,
+passed [CI](https://github.com/mdfpva/ASL/actions/runs/52769038686).
+The downloaded `ASL-v0.6.2-play.aab` SHA-256 was
+`1044ca9315c30de6bcd5fd86489ed8a057cca8e8d0afaeb2071d9acceaf9e2b2`.
+Both artifacts matched SHA256SUMS and the expected release certificate.
+Bundletool validated the AAB. Its manifest targets API 36, disables backup,
+extracts native libraries and omits the two restricted permissions. Only
+arm64-v8a is packaged. All eight ELF files have 16 KB LOAD alignment.
+`jarsigner` still warned about streaming verification; `JarFile` verified
+all 267 payload entries. Confirm Play acceptance and device behavior separately.
+The public privacy URL returned HTTP 200 with the December 30 policy and
+corrected contact address.
+
 ## Development changes — 2026-12-30
 
 The changes below apply to v0.6.2 (version code 13). The published v0.6.1 AAB
@@ -12,8 +27,8 @@ still has the issues recorded in the historical assessment.
 The user tested `ASL-Debug-v0.6.1-play-session-fix.apk` on a Xiaomi 2201116SG
 (4 KB pages) and confirmed Ubuntu history, ASL storage, Alt and Super with
 `x` and arrows, Clear, and Stop session → Start session. Both debug builds
-passed 120 tests per flavor. Play-delivered splits, 16 KB devices and the
-next signed release still require testing.
+passed 120 tests per flavor. Play-delivered splits and 16 KB devices still
+require testing.
 
 Earlier validation before the session fixes: 117 tests per flavor passed. The two
 APKs and Play debug AAB passed the package checker, and bundletool validated
