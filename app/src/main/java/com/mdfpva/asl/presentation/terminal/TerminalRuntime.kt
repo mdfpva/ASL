@@ -168,10 +168,16 @@ class TerminalRuntime(
         persistDirty = false
         persistJob?.cancel()
         persistJob = null
-        val snapshot = emulator.clear()
+        val snapshot = emulator.clear(keepPrompt = _uiState.value.isRunning)
         emulator.takeHistoryCleared()
         _uiState.update { it.copy(snapshot = snapshot) }
-        enqueuePersist(clearFirst = true)
+        persistenceScope.launch {
+            try {
+                historyStore.clear(distroId)
+            } catch (error: IOException) {
+                Log.w(TAG, "Could not clear terminal history for $distroId", error)
+            }
+        }
     }
 
     fun startPortForward(guestPort: Int, hostPort: Int, exposure: PortForwardExposure) {

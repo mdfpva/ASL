@@ -311,6 +311,29 @@ class TerminalEmulatorTest {
     }
 
     @Test
+    fun `toolbar clear preserves the active prompt and cursor but removes previous commands`() {
+        val emulator = TerminalEmulator(2, 40)
+        emulator.feed("old\r\nprivate\r\n${esc}[32mroot@ubuntu:~# ${esc}[0m")
+        val before = emulator.snapshot()
+        val cleared = emulator.clear(keepPrompt = true)
+        assertEquals("root@ubuntu:~#", cleared.plainText())
+        assertEquals(before.screen.last(), cleared.screen.first())
+        assertEquals(0, cleared.cursorRow)
+        assertEquals(before.cursorCol, cleared.cursorCol)
+        assertTrue(cleared.history.isEmpty())
+        assertEquals("root@ubuntu:~# pwd", emulator.feed("pwd").plainText())
+    }
+
+    @Test
+    fun `toolbar clear preserves pending shell input without executing it`() {
+        val emulator = TerminalEmulator(3, 32)
+        emulator.feed("old\r\nlocalhost:~# echo pending")
+        assertEquals("localhost:~# echo pending", emulator.clear(keepPrompt = true).plainText())
+        emulator.feed("\r\nordinary output")
+        assertEquals("", emulator.clear(keepPrompt = true).plainText())
+    }
+
+    @Test
     fun `clear empties screen and scrollback`() {
         val emulator = TerminalEmulator(2, 10)
         emulator.feed("1\r\n2\r\n3\r\n4")

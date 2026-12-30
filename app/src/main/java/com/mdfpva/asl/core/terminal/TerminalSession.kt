@@ -62,6 +62,7 @@ class TerminalSession(
             val reader = launch { readLoop() }
             reader.join()
             val exitCode = if (pid > 0) PtyNative.waitForPid(pid) else -1
+            pid = -1
             eventsChannel.trySend(Event.Exited(exitCode))
             eventsChannel.close()
             scope.cancel()
@@ -113,9 +114,8 @@ class TerminalSession(
 
     /**
      * Shuts down the session cleanly: interrupts the foreground process
-     * (Ctrl+C) and asks the shell to `exit` so history (e.g. ~/.ash_history in
-     * Alpine's BusyBox ash) is saved; after a short delay, closes the PTY and
-     * sends SIGTERM to PRoot.
+     * (Ctrl+C), then requests EOF (Ctrl+D) without typing a command into
+     * shell history. Give the shell time to flush history before closing.
      */
     fun close() {
         val fdToClose: Int
@@ -125,24 +125,25 @@ class TerminalSession(
             masterFd = -1
         }
         if (fdToClose >= 0) {
-            val exitBytes = "\u0003exit\r".toByteArray(Charsets.UTF_8)
-            PtyNative.writeBytes(fdToClose, exitBytes, 0, exitBytes.size)
             Thread({
                 try {
+                    if (pid > 0) {
+                        PtyNative.writeBytes(fdToClose, byteArrayOf(3), 0, 1)
+                        Thread.sleep(100)
+                        if (pid > 0) PtyNative.writeBytes(fdToClose, byteArrayOf(4), 0, 1)
+                    }
                     Thread.sleep(GRACEFUL_EXIT_MS)
                 } catch (_: InterruptedException) {
                     // Continue shutdown.
                 }
                 PtyNative.closeFd(fdToClose)
-                if (currentPid > 0) {
+                if (currentPid > 0 && pid == currentPid) {
                     PtyNative.killPid(currentPid, SIGNAL_SIGTERM)
                 }
             }, "terminal-close").apply {
                 isDaemon = true
                 start()
             }
-        } else if (currentPid > 0) {
-            PtyNative.killPid(currentPid, SIGNAL_SIGTERM)
         }
     }
 

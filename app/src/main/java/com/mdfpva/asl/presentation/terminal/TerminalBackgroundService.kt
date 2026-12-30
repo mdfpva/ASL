@@ -89,7 +89,10 @@ class TerminalBackgroundService : Service() {
 
     fun runtimeFor(distro: Distro): TerminalRuntime {
         val existing = runtimes[distro.id]
-        if (existing != null) return existing
+        if (existing != null) {
+            if (existing.uiState.value.isRunning) return existing
+            stopRuntime(distro.id)
+        }
         val runtime = runtimes.getOrCreate(distro.id)
         runtimeJobs.remove(distro.id)?.cancel()
         runtimeJobs[distro.id] = serviceScope.launch {

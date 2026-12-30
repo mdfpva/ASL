@@ -55,13 +55,7 @@ class TerminalViewModel(
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val connectedService = (binder as? TerminalBackgroundService.LocalBinder)?.service() ?: return
             service = connectedService
-            val connectedRuntime = connectedService.runtimeFor(distro)
-            runtime = connectedRuntime
-            connectedRuntime.start(distro)
-            stateJob?.cancel()
-            stateJob = viewModelScope.launch {
-                connectedRuntime.uiState.collect { _uiState.value = it }
-            }
+            attach(connectedService)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -88,6 +82,20 @@ class TerminalViewModel(
                 error = "Could not connect to the terminal service.",
             )
         }
+    }
+
+    private fun attach(connectedService: TerminalBackgroundService) {
+        stateJob?.cancel()
+        val next = connectedService.runtimeFor(distro)
+        runtime = next
+        next.start(distro)
+        stateJob = viewModelScope.launch {
+            next.uiState.collect { _uiState.value = it }
+        }
+    }
+
+    fun restart() {
+        if (!_uiState.value.isRunning) service?.let(::attach)
     }
 
     fun sendInput(text: String) = runtime?.sendInput(text) ?: Unit

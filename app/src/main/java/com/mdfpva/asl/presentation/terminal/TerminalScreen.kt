@@ -96,6 +96,7 @@ fun TerminalScreen(
     onEscape: () -> Unit,
     onResize: (rows: Int, cols: Int) -> Unit,
     onClear: () -> Unit = {},
+    onRestart: () -> Unit = {},
     onStartPortForward: (guestPort: Int, hostPort: Int, exposure: PortForwardExposure) -> Unit = { _, _, _ -> },
     onStopPortForward: (id: String) -> Unit = {},
     onClearPortForwardError: () -> Unit = {},
@@ -260,8 +261,11 @@ fun TerminalScreen(
         buildTerminalText(snapshot, viewportRows, effectiveOffset, selection)
     }
 
-    LaunchedEffect(hasViewport, viewportRows, viewportCols) {
-        if (hasViewport) {
+    LaunchedEffect(hasViewport, viewportRows, viewportCols, uiState.isRunning) {
+        if (!uiState.isRunning) {
+            resetModifiers()
+            showPortForwards = false
+        } else if (hasViewport) {
             selection = null
             currentOnResize(viewportRows, viewportCols)
         }
@@ -527,6 +531,15 @@ fun TerminalScreen(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
+                    if (!uiState.isRunning) {
+                        SpecialKeyButton("Start session", true) {
+                            scrollOffset = 0
+                            selection = null
+                            onRestart()
+                        }
+                        Text("Session stopped", color = TerminalForeground)
+                        return@Row
+                    }
                     SpecialKeyButton("Esc", uiState.isRunning) {
                         resetModifiers()
                         onEscape()
@@ -569,6 +582,14 @@ fun TerminalScreen(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
+                    if (!uiState.isRunning) {
+                        SpecialKeyButton("Clear", true) {
+                            selection = null
+                            scrollOffset = 0
+                            onClear()
+                        }
+                        return@Row
+                    }
                     SpecialKeyButton("Ctrl+C", uiState.isRunning) {
                         resetModifiers()
                         onCtrlC()

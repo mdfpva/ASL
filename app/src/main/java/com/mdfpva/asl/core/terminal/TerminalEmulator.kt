@@ -213,8 +213,18 @@ class TerminalEmulator(
 
     /** Clears the screen and scrollback without stopping the shell process. */
     @Synchronized
-    fun clear(): TerminalSnapshot {
+    fun clear(keepPrompt: Boolean = false): TerminalSnapshot {
+        // Never send Enter or Ctrl+L to the PTY: a foreground program could
+        // interpret it as input. Preserve the active shell line locally.
+        val line = mainGrid[cursorRow]
+        val col = cursorCol
+        val retain = keepPrompt && !altActive && cursorVisible &&
+            (1 until col).any { line[it].ch == ' ' && line[it - 1].ch in "#$%❯" }
         reset()
+        if (retain) {
+            mainGrid[0] = line
+            cursorTo(0, col)
+        }
         return snapshot()
     }
 
