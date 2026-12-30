@@ -9,11 +9,16 @@ release until the user confirms testing and explicitly asks for it.
 The changes below apply to the working source. The published v0.6.1 AAB
 still has the issues recorded in the historical assessment.
 
-Local validation: both debug builds and 117 tests per flavor passed. The two
+The user tested `ASL-Debug-v0.6.1-play-session-fix.apk` on a Xiaomi 2201116SG
+(4 KB pages) and confirmed Ubuntu history, ASL storage, Alt and Super with
+`x` and arrows, Clear, and Stop session → Start session. Both debug builds
+passed 120 tests per flavor. Play-delivered splits, 16 KB devices and the
+next signed release still require testing.
+
+Earlier validation before the session fixes: 117 tests per flavor passed. The two
 APKs and Play debug AAB passed the package checker, and bundletool validated
 the debug AAB. Release lint reported zero errors and 35 warnings, including
-the expected ChromeOS x86_64 warning for the arm64-only build. Device testing
-and validation of a future signed release remain pending.
+the expected ChromeOS x86_64 warning for the arm64-only build.
 
 - Both flavors now filter ABIs to `arm64-v8a`. Check future packages with
   `python3 scripts/check-android-package.py <apk-or-aab>` and confirm Play

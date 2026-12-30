@@ -32,6 +32,9 @@ ASL is a native Android app for choosing and running Linux distributions
   transfer. Distro Store → Privacy policy reads a bundled copy of
   `docs/PRIVACY.md`. Keep that file accurate when data flows change.
   `scripts/check-android-package.py` checks APK/AAB contents in CI.
+- On 2026-12-30 the user verified the Play debug fixes for Ubuntu history,
+  ASL storage, Alt/Super, Clear and session restart on a 4 KB device.
+  See `docs/PLAY.md` for the tested APK and remaining release checks.
 - F-Droid and Google Play readiness:
   - all native libraries and shims are compiled from checked-in sources by
     `scripts/build-native-libs.sh`, wired into Gradle as `buildNativeLibs`;
