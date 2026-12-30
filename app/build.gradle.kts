@@ -12,8 +12,8 @@ android {
         applicationId = "com.mdfpva.asl"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.6.1"
+        versionCode = 13
+        versionName = "0.6.2"
         // AndroidX also ships other ABIs, but only arm64 has the complete runtime.
         ndk { abiFilters += "arm64-v8a" }
 

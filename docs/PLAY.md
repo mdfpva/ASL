@@ -6,7 +6,7 @@ release until the user confirms testing and explicitly asks for it.
 
 ## Development changes — 2026-12-30
 
-The changes below apply to the working source. The published v0.6.1 AAB
+The changes below apply to v0.6.2 (version code 13). The published v0.6.1 AAB
 still has the issues recorded in the historical assessment.
 
 The user tested `ASL-Debug-v0.6.1-play-session-fix.apk` on a Xiaomi 2201116SG
@@ -155,21 +155,15 @@ re-signs releases with the Play app-signing key:
 ## Privacy policy
 
 Google Play requires a publicly reachable HTTPS URL for the privacy policy.
-The policy text is in [`PRIVACY.md`](PRIVACY.md). Enable GitHub Pages for the
-`/docs` directory on `main` (or host the rendered page on another static site)
-and use its HTTPS URL in Play Console, for example:
+GitHub Pages publishes [`PRIVACY.md`](PRIVACY.md) from `/docs` on `main`.
+Use this URL in Play Console:
 
 ```text
 https://mdfpva.github.io/ASL/PRIVACY.html
 ```
 
-The example URL returned HTTP 404 on 2026-12-29. The GitHub source page
-was reachable. Verify the final public, non-editable page without login and
-provide a [privacy policy link or text inside the app](https://support.google.com/googleplay/android-developer/answer/10144311);
-no such entry was found. Update the effective date when changing the policy.
-`allowBackup=true` lacks explicit exclusions. Review cloud backup and device
-transfer of terminal history, rootfs and settings before promising local-only
-storage. Document automatic `apt-get update` / `apk update` during installation.
+Check the URL without logging in and compare it with Distro Store → Privacy
+policy. Update the effective date whenever the policy changes.
 
 ## Play Console setup checklist
 
@@ -249,7 +243,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] ASL's native runtime and shims are built from checked-in source.
 - [x] Signed AAB build path and release-workflow artifact.
 - [x] Privacy policy text.
-- [x] Store text, short/full descriptions, and version 12 changelog.
+- [x] Store text, short/full descriptions, and version 13 changelog.
 - [x] 512×512 store icon.
 - [x] Package the updated privacy policy offline and configure backup exclusions.
 - [ ] Verify the policy on device, publish the current revision online and complete Data safety.

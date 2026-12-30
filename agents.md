@@ -7,7 +7,7 @@ ASL is a native Android app for choosing and running Linux distributions
 
 ### Current status
 
-- Latest release: **v0.6.1** (versionCode 12, versionName `0.6.1`).
+- Latest release: **v0.6.2** (versionCode 13, versionName `0.6.2`).
 - Release v0.6.1 includes all native libraries/shims built from checked-in
   sources, the `standard`/`play` distribution flavors, and updated
   F-Droid/Play readiness docs and metadata. It keeps the v0.6.0 feature set.
@@ -27,7 +27,7 @@ ASL is a native Android app for choosing and running Linux distributions
 - Google Play Console account created (user confirmed). **Production blocked**
   as of 2026-12-29. No Play submission confirmed. See the release checks below
   and `docs/PLAY.md` for evidence and outstanding work.
-- Local changes after v0.6.1: both flavors filter native libraries to
+- Release v0.6.2: both flavors filter native libraries to
   `arm64-v8a`, disable Android backup and exclude private data from device
   transfer. Distro Store → Privacy policy reads a bundled copy of
   `docs/PRIVACY.md`. Keep that file accurate when data flows change.

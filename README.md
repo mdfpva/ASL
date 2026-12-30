@@ -22,7 +22,9 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 
 ## Status
 
-- Release: **v0.6.1** (versionCode 12, versionName `0.6.1`).
+- Release: **v0.6.2** (versionCode 13, versionName `0.6.2`).
+- Restart stopped terminal sessions, keep the prompt after Clear, and copy
+  files between Android folders and `~/storage` through **ASL storage**.
 - Highlights since v0.6.0: all bundled native libraries and compatibility
   shims are compiled from checked-in sources at build time (no prebuilt ELF
   files), and the build is split into `standard` (GitHub/F-Droid) and `play`
@@ -155,7 +157,7 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
     `REQUEST_INSTALL_PACKAGES`; SAF-granted folders and app-private storage
     remain available, while shared-storage access and APK handoff UI are
     hidden or disabled.
-- **Privacy (development builds after v0.6.1)**: read the offline policy
+- **Privacy**: read the [privacy policy](https://mdfpva.github.io/ASL/PRIVACY.html) offline
   under Distro Store → Privacy policy. Android backup is disabled and ASL
   requests exclusion from device transfers. Export important files before
   uninstalling or switching phones.

@@ -1,0 +1,6 @@
+• Restart a stopped session directly from the terminal.
+• Clear scrollback while keeping the shell prompt.
+• Stop sessions without adding stray commands to shell history.
+• Copy files between selected Android folders and ~/storage using ASL storage.
+• Read the privacy policy offline in the Distro Store.
+• Android backup is disabled. Save important files before uninstalling or changing devices.
