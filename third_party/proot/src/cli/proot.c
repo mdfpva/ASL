@@ -30,6 +30,7 @@
 #include "extension/extension.h"
 #include "extension/sysvipc/sysvipc.h"
 #include "path/binding.h"
+#include "path/proc.h"
 #include "attribute.h"
 
 /* These should be included last.  */
@@ -387,6 +388,7 @@ static int pre_initialize_bindings(Tracee *tracee, const Cli *cli,
 			return -1;
 	}
 
+	bind_proc_stats(tracee);
 	return cursor;
 }
 

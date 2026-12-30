@@ -80,6 +80,7 @@
 #include "path/path.h"
 #include "path/canon.h"
 #include "path/binding.h"
+#include "path/proc.h"
 #include "arch.h"
 
 /* Older kernel headers may lack these. */
@@ -391,16 +392,16 @@ static int translate_open_path(Tracee *tracee, int dir_fd, char path[PATH_MAX],
 
 	TALLOC_FREE(tracee->opened_guest_path);
 
-	if (!remember)
-		return translate_path2(tracee, dir_fd, path, reg,
-				       open_derefs_final(flags) ? REGULAR : SYMLINK);
-
 	/* Special case where the argument was NULL. */
 	if (path[0] == '\0')
 		return 0;
 
-	status = translate_path_guest(tracee, host_path, guest_path, dir_fd, path,
+	status = translate_path_guest(tracee, host_path, remember ? guest_path : NULL, dir_fd, path,
 				      open_derefs_final(flags));
+	if (status < 0)
+		return status;
+
+	status = refresh_proc_stats(host_path, flags);
 	if (status < 0)
 		return status;
 
@@ -409,7 +410,7 @@ static int translate_open_path(Tracee *tracee, int dir_fd, char path[PATH_MAX],
 		return status;
 
 	/* Not remembering a descriptor is harmless.  */
-	if (guest_path[0] == '\0')
+	if (!remember || guest_path[0] == '\0')
 		return 0;
 
 	/* Opened through "/proc/self/fd/<FD>", it refers to the same

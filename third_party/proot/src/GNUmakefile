@@ -39,6 +39,7 @@ OBJECTS += \
 	path/f2fs-bug.o		\
 	path/path.o		\
 	path/proc.o		\
+	path/proc_stats.o	\
 	path/temp.o		\
 	syscall/seccomp.o	\
 	syscall/syscall.o	\

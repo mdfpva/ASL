@@ -87,6 +87,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 - **PRoot wrapper** (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`,
   bind mounts for `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; interactive
   `/bin/bash -l` on Ubuntu/Debian and `/bin/sh -l` (BusyBox ash) on Alpine.
+- **Process monitoring**: if Android blocks `/proc/stat`, `/proc/uptime` or
+  `/proc/loadavg`, ASL supplies live values for tools such as `htop` in every
+  distro. Only processes visible to ASL are listed. CPU bars estimate activity
+  from per-core idle counters and may stay at zero if Android hides those
+  counters. See [PRoot compatibility notes](third_party/proot/README.md).
 - **Android storage**: the app's private external-files directory
   (`Android/data/com.mdfpva.asl/files`, via `getExternalFilesDir`) is mounted at
   `/mnt/android_storage` in every distro with a `~/storage` shortcut. When the

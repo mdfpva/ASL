@@ -41,4 +41,7 @@ extern Action readlink_proc(const Tracee *tracee, char result[PATH_MAX], const c
 
 extern ssize_t readlink_proc2(const Tracee *tracee, char result[PATH_MAX], const char path[PATH_MAX]);
 
+void bind_proc_stats(Tracee *tracee);
+int refresh_proc_stats(const char *path, int flags);
+
 #endif /* PROC_H */
