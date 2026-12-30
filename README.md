@@ -105,14 +105,16 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   reverse video).
 - **Terminal input and rendering**: direct PTY input without a visible text
   field; two-row special-key bar (Esc, Ctrl, Alt, Super, Tab, arrows / Ctrl+C,
-  Keyboard, Clear, Ports, Background) with explicit high-contrast colors and an
+  Keyboard, Fit width, Clear, Ports, Background) with explicit high-contrast colors and an
   amber active state; sticky one-shot Ctrl/Alt/Super modifiers applied to the
   next typed text or key-bar action (Alt/Super prefix printable text with the
   legacy ESC Meta prefix, and special keys use xterm modifier parameters);
   physical keyboard Ctrl/Alt/Super/Shift support; high-contrast default and
   16/256/truecolor ANSI palette on the always-dark terminal with automatic
   fallback for low-contrast single-sided colors; adaptive rows/columns with
-  soft-wrap reflow, pinch-to-zoom (0.6×–2.5×), manual scrollback, long-press
+  soft-wrap reflow, pinch-to-zoom (0.15×–2.5×), **Fit width** to target
+  120 columns for wide programs such as `htop`, **Reset zoom** to return
+  to the default size, manual scrollback, long-press
   word selection with draggable handles, and **Copy / Select all / Paste /
   Cancel** actions. **Clear** empties the screen, scrollback, and persisted
   buffer.

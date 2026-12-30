@@ -5,6 +5,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TerminalMetricsTest {
+    @Test
+    fun `fit width accommodates a wide process table on narrow phones`() {
+        for (dp in listOf(280, 320, 360, 412, 640, 1024)) {
+            for (density in listOf(1f, 2.625f, 3f)) {
+                for (fontScale in listOf(1f, 1.5f, 2f)) {
+                    val width = (dp - 16) * density
+                    fun cell(scale: Float) = kotlin.math.ceil(
+                        7.25f * density * fontScale * scale * FIT_COLUMNS,
+                    ) / FIT_COLUMNS
+                    val scale = fitTerminalScale(width, ::cell)
+                    val cols = visibleTerminalCols(width, cell(scale))
+                    assertTrue(scale in MIN_FONT_SCALE..1f)
+                    assertTrue(cols >= 120)
+                    assertTrue(cols * cell(scale) <= width)
+                    if (scale < 1f) assertTrue(visibleTerminalCols(width, cell(scale + 0.001f)) < 120)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `fit avoids enlarging wide terminals and respects minimum on tiny windows`() {
+        assertEquals(1f, fitTerminalScale(1200f) { 8f * it }, 0f)
+        assertEquals(MIN_FONT_SCALE, fitTerminalScale(40f) { 8f * it }, 0f)
+    }
+
 
     @Test
     fun `calculates rows without clipping the last one`() {

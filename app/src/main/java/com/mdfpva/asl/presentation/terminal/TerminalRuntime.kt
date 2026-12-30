@@ -159,9 +159,8 @@ class TerminalRuntime(
         currentCols = cols
         emulator.resize(rows, cols)
         _uiState.update { it.copy(snapshot = emulator.snapshot()) }
-        session?.let { activeSession ->
-            scope.launch(Dispatchers.IO) { activeSession.resize(rows, cols) }
-        }
+        // Keep the single TIOCSWINSZ ioctl in order with the grid during rapid pinches.
+        session?.resize(rows, cols)
     }
 
     fun clearTerminal() {

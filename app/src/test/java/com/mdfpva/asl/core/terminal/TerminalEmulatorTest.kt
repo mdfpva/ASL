@@ -7,6 +7,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TerminalEmulatorTest {
+    @Test
+    fun `alternate screen accepts the last column after successive zoom changes`() {
+        val terminal = TerminalEmulator(initialRows = 24, initialCols = 46)
+        terminal.feed("shell prompt\u001b[?1049h")
+        for (cols in listOf(80, 120, 160, 320, 46)) {
+            terminal.resize(32, cols)
+            val screen = terminal.feed("\u001b[2J\u001b[32;${cols - 3}HQuit")
+            assertTrue(screen.altScreen)
+            assertEquals("Quit", screen.screen.last().takeLast(4).joinToString("") { it.ch.toString() })
+        }
+        assertTrue(terminal.feed("\u001b[?1049l").plainText().contains("shell prompt"))
+    }
+
 
     private val esc = "\u001b"
 

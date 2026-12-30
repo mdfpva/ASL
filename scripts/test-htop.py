@@ -1,4 +1,5 @@
 """Run on Android ARM64 with extracted distro directories containing htop."""
+import fcntl
 import os
 from pathlib import Path
 import pty
@@ -10,6 +11,11 @@ import termios
 import time
 
 native = Path(__file__).resolve().parents[1] / "app/build/generated/native/jniLibs/arm64-v8a"
+
+
+def acquire_terminal():
+    os.setsid()
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 
 def check(root, tmp):
@@ -57,12 +63,20 @@ def check(root, tmp):
     assert "(" in data[2] and data[3].startswith("MemTotal:"), data
 
     master, slave = pty.openpty()
-    termios.tcsetwinsize(slave, (32, 120))
+    termios.tcsetwinsize(slave, (24, 46))
     output = bytearray()
     try:
         with subprocess.Popen(cmd + ["/usr/bin/htop", "-d", "5"], env=env,
-                              stdin=slave, stdout=slave, stderr=slave) as proc:
+                              stdin=slave, stdout=slave, stderr=slave,
+                              preexec_fn=acquire_terminal) as proc:
             try:
+                deadline = time.monotonic() + 10
+                while b"Help" not in output and proc.poll() is None and time.monotonic() < deadline:
+                    if select.select([master], [], [], 0.1)[0]:
+                        output.extend(os.read(master, 16384))
+                assert b"Help" in output and b"Quit" not in output, output[-500:]
+                termios.tcsetwinsize(master, (32, 120))
+                output.clear()
                 deadline = time.monotonic() + 4
                 refreshed = False
                 while time.monotonic() < deadline and proc.poll() is None:

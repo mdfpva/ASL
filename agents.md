@@ -8,6 +8,10 @@ ASL is a native Android app for choosing and running Linux distributions
 ### Current status
 
 - Latest release: **v0.6.2** (versionCode 13, versionName `0.6.2`).
+- Unreleased: PRoot compatibility for restricted Android process statistics
+  and terminal zoom/width controls for all distro versions. The published
+  v0.6.2 packages predate these changes. Validate the new `playPreview` on
+  device before capturing store media or publishing a replacement.
 - Release v0.6.1 includes all native libraries/shims built from checked-in
   sources, the `standard`/`play` distribution flavors, and updated
   F-Droid/Play readiness docs and metadata. It keeps the v0.6.0 feature set.
@@ -251,6 +255,22 @@ proot \
 
 ### Terminal sessions and background mode
 
+- **Fit width** on the second key row targets at least 120 columns using
+  measured monospace widths, rounded padding and the current viewport.
+  **Reset zoom** returns to 100%. Pinching switches to manual zoom
+  (15%–250%). Keep the PTY and emulator resizes ordered, including on the
+  alternate screen. Limit the visible grid to 320 columns and 180 rows to
+  bound memory and stay within the persisted buffer budget.
+- **htop regression:** on an ARM64 Android host after building, run
+  `python scripts/test-htop.py ROOTFS ...` with `htop` installed in each
+  test rootfs. It checks `/proc` updates and resizes a live PTY from 46 to
+  120 columns, checking the rightmost **Quit** label. Verified with Alpine
+  3.25.1, Ubuntu 26.04.1 and Debian 13. Separately test pinch, Fit width,
+  rotation, keyboard visibility and Reset zoom in the Android UI.
+  `third_party/proot/src/path/proc_stats.c` only replaces denied stat,
+  uptime and loadavg files. CPU busy times are estimates; idle counters
+  and other processes may be hidden by Android. Keep this logic shared
+  across distros without modifying installed rootfs files.
 - Each distro has an independent `TerminalRuntime` created through
   `TerminalRuntimeRegistry`; its runtime owns the PTY session, emulator state,
   and TCP port forwards for that distro.

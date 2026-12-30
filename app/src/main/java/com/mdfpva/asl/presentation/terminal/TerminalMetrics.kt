@@ -1,5 +1,26 @@
 package com.mdfpva.asl.presentation.terminal
 
+internal const val MIN_FONT_SCALE = 0.15f
+internal const val MAX_FONT_SCALE = 2.5f
+internal const val FIT_COLUMNS = 120
+
+// Bound grid allocations and keep 2,000 history lines within the snapshot budget.
+internal const val MAX_VIEWPORT_COLS = 320
+internal const val MAX_VIEWPORT_ROWS = 180
+
+/** Find the largest fitting size using actual glyph widths, including Android font scaling. */
+internal fun fitTerminalScale(widthPx: Float, measureCell: (Float) -> Float): Float {
+    fun fits(scale: Float) = visibleTerminalCols(widthPx, measureCell(scale)) >= FIT_COLUMNS
+    if (fits(1f)) return 1f
+    var low = MIN_FONT_SCALE
+    var high = 1f
+    repeat(10) {
+        val mid = (low + high) / 2f
+        if (fits(mid)) low = mid else high = mid
+    }
+    return low
+}
+
 /** Actual terminal text metrics, measured with Compose's `TextMeasurer`. */
 internal data class TerminalLineMetrics(
     val firstLinePx: Float,

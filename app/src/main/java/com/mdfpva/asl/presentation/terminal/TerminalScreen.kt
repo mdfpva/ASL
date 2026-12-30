@@ -111,7 +111,8 @@ fun TerminalScreen(
     var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var scrollOffset by remember { mutableIntStateOf(0) }
-    var fontScale by remember { mutableFloatStateOf(1f) }
+    var manualScale by rememberSaveable { mutableFloatStateOf(1f) }
+    var fitWidth by rememberSaveable { mutableStateOf(false) }
     var selection by remember { mutableStateOf<TerminalSelection?>(null) }
     var showPortForwards by rememberSaveable { mutableStateOf(false) }
     var dragBasePoint by remember { mutableStateOf(Offset.Zero) }
@@ -145,36 +146,42 @@ fun TerminalScreen(
         currentOnSend(encoded)
     }
 
-    val textStyle = remember(fontScale) {
-        TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontSize = (FONT_SIZE_SP * fontScale).sp,
-            lineHeight = (LINE_HEIGHT_SP * fontScale).sp,
-        )
-    }
+    val paddingPx = with(density) { TERMINAL_PADDING.roundToPx().toFloat() }
+    val hasViewport = viewportSize.width > 0 && viewportSize.height > 0
+    val contentWidthPx = (viewportSize.width - paddingPx * 2).coerceAtLeast(1f)
     val textMeasurer = rememberTextMeasurer()
+    fun terminalStyle(scale: Float) = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontSize = (FONT_SIZE_SP * scale).sp,
+        lineHeight = (LINE_HEIGHT_SP * scale).sp,
+    )
+    val sample = remember { AnnotatedString("M".repeat(FIT_COLUMNS)) }
+    fun cellWidth(style: TextStyle): Float {
+        val measured = textMeasurer.measure(sample, style = style, softWrap = false)
+        return (measured.size.width.toFloat() / FIT_COLUMNS).coerceAtLeast(1f)
+    }
+    val fontScale = if (fitWidth && hasViewport) {
+        remember(contentWidthPx, textMeasurer, density.density, density.fontScale) {
+            fitTerminalScale(contentWidthPx) { cellWidth(terminalStyle(it)) }
+        }
+    } else manualScale
+    val currentScale by rememberUpdatedState(fontScale)
+    val textStyle = remember(fontScale) { terminalStyle(fontScale) }
     val lineMetrics = remember(textMeasurer, textStyle, density.density, density.fontScale) {
         val single = textMeasurer.measure(AnnotatedString("M"), style = textStyle, softWrap = false)
         val double = textMeasurer.measure(AnnotatedString("M\nM"), style = textStyle, softWrap = false)
-        val sample = textMeasurer.measure(
-            AnnotatedString("M".repeat(64)),
-            style = textStyle,
-            softWrap = false,
-        )
         TerminalLineMetrics(
             firstLinePx = single.size.height.toFloat(),
             lineAdvancePx = (double.size.height - single.size.height).toFloat().coerceAtLeast(1f),
-            cellWidthPx = (sample.size.width / 64f).coerceAtLeast(1f),
+            cellWidthPx = cellWidth(textStyle),
         )
     }
-    val paddingPx = with(density) { TERMINAL_PADDING.toPx() }
-    val hasViewport = viewportSize.width > 0 && viewportSize.height > 0
     val viewportRows = if (hasViewport) {
         visibleTerminalRows(
             availableHeightPx = viewportSize.height - paddingPx * 2,
             firstLineHeightPx = lineMetrics.firstLinePx,
             lineAdvancePx = lineMetrics.lineAdvancePx,
-        )
+        ).coerceAtMost(MAX_VIEWPORT_ROWS)
     } else {
         24
     }
@@ -182,7 +189,7 @@ fun TerminalScreen(
         visibleTerminalCols(
             availableWidthPx = viewportSize.width - paddingPx * 2,
             cellWidthPx = lineMetrics.cellWidthPx,
-        )
+        ).coerceAtMost(MAX_VIEWPORT_COLS)
     } else {
         80
     }
@@ -218,7 +225,6 @@ fun TerminalScreen(
     val visibleCount = (visibleEnd - visibleStart).coerceAtLeast(1)
     val topInset = ((lineMetrics.firstLinePx - lineMetrics.lineAdvancePx) / 2f)
         .coerceAtLeast(0f)
-    val contentWidthPx = (viewportSize.width - paddingPx * 2).coerceAtLeast(1f)
     val contentHeightPx = (viewportSize.height - paddingPx * 2).coerceAtLeast(1f)
     val handleTouchPx = with(density) { HANDLE_TOUCH_SIZE.toPx() }
 
@@ -401,7 +407,9 @@ fun TerminalScreen(
                         detectTransformGestures { _, pan, zoom, _ ->
                             if (zoom != 1f) {
                                 selection = null
-                                fontScale = (fontScale * zoom)
+                                val base = if (fitWidth) currentScale else manualScale
+                                fitWidth = false
+                                manualScale = (base * zoom)
                                     .coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
                             } else if (pan.y != 0f) {
                                 accumulated += pan.y
@@ -598,6 +606,17 @@ fun TerminalScreen(
                     SpecialKeyButton("Keyboard", uiState.isRunning) {
                         focusInput(showKeyboard = true)
                     }
+                    SpecialKeyButton(if (fitWidth) "Reset zoom" else "Fit width", hasViewport, active = fitWidth) {
+                        selection = null
+                        fitWidth = !fitWidth
+                        manualScale = 1f
+                    }
+                    if (!fitWidth && manualScale != 1f) {
+                        SpecialKeyButton("Reset zoom", true) {
+                            selection = null
+                            manualScale = 1f
+                        }
+                    }
                     SpecialKeyButton("Clear", true) {
                         resetModifiers()
                         selection = null
@@ -737,12 +756,14 @@ private fun buildTerminalText(
         val cells = allLines[lineIndex]
         val isCursorLine = lineIndex == screenOffset + snapshot.cursorRow
         val columns = if (cellLimit > 0) minOf(cells.size, cellLimit) else cells.size
-        for (col in 0 until columns) {
+        var col = 0
+        while (col < columns) {
             val cell = cells[col]
             val isCursor = snapshot.cursorVisible && isCursorLine && col == snapshot.cursorCol
             val isSelected = !isCursor && selection?.contains(lineIndex, col) == true
             if (!isCursor && !isSelected && cell.fg == null && cell.bg == null && cell.flags == 0) {
                 append(cell.ch)
+                col++
             } else {
                 var fg = cell.fg ?: TerminalCell.DEFAULT_FG
                 var bg = cell.bg ?: TerminalCell.DEFAULT_BG
@@ -766,6 +787,17 @@ private fun buildTerminalText(
                 }
                 val styleStart = length
                 append(cell.ch)
+                col++
+                // Wide full-screen programs often paint entire rows with one style.
+                while (col < columns && !isCursor) {
+                    val next = cells[col]
+                    if (next.flags != cell.flags || next.fg != cell.fg || next.bg != cell.bg ||
+                        (snapshot.cursorVisible && isCursorLine && col == snapshot.cursorCol) ||
+                        (selection?.contains(lineIndex, col) == true) != isSelected
+                    ) break
+                    append(next.ch)
+                    col++
+                }
                 addStyle(
                     SpanStyle(
                         color = Color(fg),
@@ -859,8 +891,6 @@ private val HANDLE_TOUCH_SIZE = 30.dp
 private val HANDLE_DOT_SIZE = 14.dp
 private const val FONT_SIZE_SP = 12f
 private const val LINE_HEIGHT_SP = 17f
-private const val MIN_FONT_SCALE = 0.6f
-private const val MAX_FONT_SCALE = 2.5f
 
 @Preview(showBackground = true, backgroundColor = 0xFF0B1220)
 @Composable
