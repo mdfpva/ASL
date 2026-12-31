@@ -128,12 +128,7 @@ class TerminalRuntime(
         // Load through the ordered persistence worker so a save queued by a
         // previous runtime for this distro completes before the new one loads.
         val saved = withContext(persistenceDispatcher) { historyStore.load(distroId) } ?: return
-        emulator.restore(saved)
-        emulator.resize(currentRows, currentCols)
-        if (emulator.snapshot().plainText().isNotBlank()) {
-            // Start the new shell on a fresh line below the restored content.
-            emulator.feed("\r\n")
-        }
+        emulator.restoreForNewShell(saved, currentRows, currentCols)
         _uiState.update { it.copy(snapshot = emulator.snapshot()) }
     }
 

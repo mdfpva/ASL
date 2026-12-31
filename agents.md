@@ -12,6 +12,8 @@ ASL is a native Android app for choosing and running Linux distributions
   and terminal zoom/width controls for all distro versions. The published
   v0.6.2 packages predate these changes. Validate the new `playPreview` on
   device before capturing store media or publishing a replacement.
+- Unreleased: fresh shell startup reuses the saved idle prompt line. Keep
+  viewport measurements made before the terminal service connects.
 - Release v0.6.1 includes all native libraries/shims built from checked-in
   sources, the `standard`/`play` distribution flavors, and updated
   F-Droid/Play readiness docs and metadata. It keeps the v0.6.0 feature set.
@@ -304,6 +306,18 @@ proot \
   live PTY, but the last saved main buffer is restored the next time that
   distro's terminal starts. Alternate-screen contents (`vim`, `less`, `htop`)
   are not persisted.
+- **Prompt restoration:** `TerminalEmulator.restoreForNewShell` handles a
+  new PTY only. Replace the trailing recognized idle login prompt and
+  contiguous identical stale copies, including soft wraps into scrollback.
+  Keep earlier output and pending commands as inert text. Never send input
+  to redraw a prompt, filter normal shell output, or run this cleanup when
+  reattaching to a live background session. A keyboard resize may trigger
+  Bash or ash to redraw the current line. Keep the cursor on that line by
+  discarding unused rows below it before moving it into scrollback.
+  `TerminalPromptTest` replays login and resize sequences captured with
+  Ubuntu, Debian and Alpine. On device, reopen a foreground-only terminal
+  repeatedly, toggle the keyboard with empty and partially typed input,
+  and verify that the prompt stays single and history remains accessible.
 - **Terminal presentation and input:** `TerminalPalette` owns the high-contrast
   default colors and 16/256/truecolor ANSI palette (all ANSI colors tested for
   WCAG contrast >= 4.5 on the always-dark default background); cell rendering

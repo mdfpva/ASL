@@ -211,6 +211,63 @@ class TerminalEmulator(
         historyCleared = false
     }
 
+    /** Restore scrollback for a fresh PTY. A live background shell never goes through here. */
+    @Synchronized
+    internal fun restoreForNewShell(saved: TerminalSnapshot, newRows: Int, newCols: Int) {
+        restore(saved)
+        val lastText = mainGrid.indexOfLast { row -> row.any { it.ch != ' ' } }
+        // The prompt's final space can be the only cell on a wrapped row.
+        if (lastText <= cursorRow && cursorVisible && !mainWrapped[cursorRow]) {
+            removeIdlePrompt()
+        }
+        // Keep pending input as text only. Never replay it into the new shell.
+        cursorRow = maxOf(cursorRow, mainGrid.indexOfLast { row -> row.any { it.ch != ' ' } })
+        cursorCol = 0
+        val continuation = if (cursorRow > 0) mainWrapped[cursorRow - 1] else history.peekLast()?.wrapped == true
+        if (continuation || mainGrid[cursorRow].any { it.ch != ' ' }) lineFeed()
+        resize(newRows, newCols)
+    }
+
+    private fun removeIdlePrompt() {
+        // Inspect complete logical lines, including a prompt split across scrollback.
+        val scrollback = history.toList()
+        fun wrapped(index: Int) = if (index < scrollback.size) scrollback[index].wrapped
+            else mainWrapped[index - scrollback.size]
+        fun startOf(end: Int): Int {
+            var start = end
+            while (start > 0 && wrapped(start - 1)) start--
+            return start
+        }
+        fun text(start: Int, end: Int) = buildString {
+            for (i in start..end) {
+                if (i < scrollback.size) scrollback[i].cells.forEach { append(it.ch) }
+                else mainGrid[i - scrollback.size].forEach { append(it.ch) }
+            }
+        }.trimEnd(' ')
+
+        val end = scrollback.size + cursorRow
+        var start = startOf(end)
+        val prompt = text(start, end)
+        if (!IDLE_PROMPT.matches(prompt)) return
+        val offset = (end - start) * cols + cursorCol
+        // The cursor stays in the last cell when the trailing space fills a row.
+        if (offset != prompt.length + 1 && !(cursorCol == cols - 1 && offset == prompt.length)) return
+
+        // Older versions appended another empty prompt on every reopen.
+        while (start > 0) {
+            val previous = startOf(start - 1)
+            if (text(previous, start - 1) != prompt) break
+            start = previous
+        }
+        while (history.size > start) history.removeLast()
+        val firstRow = (start - scrollback.size).coerceAtLeast(0)
+        for (row in firstRow..cursorRow) {
+            mainGrid[row] = blankRow()
+            mainWrapped[row] = false
+        }
+        cursorRow = firstRow
+    }
+
     /** Clears the screen and scrollback without stopping the shell process. */
     @Synchronized
     fun clear(keepPrompt: Boolean = false): TerminalSnapshot {
@@ -379,7 +436,12 @@ class TerminalEmulator(
         }
 
         val totalNew = newRows.size
-        val start = (totalNew - targetRows).coerceAtLeast(0)
+        // Discard unused rows below the cursor before moving its line into history.
+        var start = (totalNew - targetRows).coerceAtLeast(0)
+        val emptyCell = TerminalCell()
+        while (start > newCursorRow && newRows[start + targetRows - 1].all { it == emptyCell }) {
+            start--
+        }
         history.clear()
         for (i in 0 until start) {
             history.addLast(HistoryLine(newRows[i].toList(), newWrapped[i]))
@@ -1015,6 +1077,7 @@ class TerminalEmulator(
     }
 
     private companion object {
+        val IDLE_PROMPT = Regex("""(?:root@)?[a-zA-Z0-9._-]+:[~/][^#$]*[#$]""")
         const val ESC = '\u001b'
         const val TAB_WIDTH = 8
         const val MAX_CSI_LENGTH = 64

@@ -48,6 +48,7 @@ class TerminalViewModel(
 
     private var service: TerminalBackgroundService? = null
     private var runtime: TerminalRuntime? = null
+    private var viewport: Pair<Int, Int>? = null
     private var stateJob: Job? = null
     private var isBound = false
 
@@ -88,6 +89,8 @@ class TerminalViewModel(
         stateJob?.cancel()
         val next = connectedService.runtimeFor(distro)
         runtime = next
+        // The first Compose measurement can precede the service connection.
+        viewport?.let { (rows, cols) -> next.resize(rows, cols) }
         next.start(distro)
         stateJob = viewModelScope.launch {
             next.uiState.collect { _uiState.value = it }
@@ -102,7 +105,11 @@ class TerminalViewModel(
     fun sendCtrlC() = runtime?.sendCtrlC() ?: Unit
     fun sendTab() = runtime?.sendTab() ?: Unit
     fun sendEscape() = runtime?.sendEscape() ?: Unit
-    fun resize(rows: Int, cols: Int) = runtime?.resize(rows, cols) ?: Unit
+    fun resize(rows: Int, cols: Int) {
+        if (rows <= 0 || cols <= 0) return
+        viewport = rows to cols
+        runtime?.resize(rows, cols)
+    }
 
     fun clearTerminal() = runtime?.clearTerminal() ?: Unit
 
