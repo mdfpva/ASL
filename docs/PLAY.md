@@ -310,7 +310,9 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - `featureGraphic.png`: 1024×500 RGB PNG banner (checked in);
    - `phoneScreenshots/1.png`, `2.png`, ...: at least 2 phone screenshots
      (PNG/JPEG, 16:9 or 9:16, 320–3840 px; see the store media review above);
-   - optionally 7-inch/10-inch tablet screenshots in
+   - the captured en-US listing marks both 7-inch and 10-inch tablet
+     screenshot fields with asterisks. Check Console validation. If required,
+     capture ASL on the corresponding tablet configurations for
      `sevenInchScreenshots/` and `tenInchScreenshots/`.
 5. **Privacy policy URL:** enter the hosted `PRIVACY.md` HTTPS URL.
 6. **App content declarations:**
