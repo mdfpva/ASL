@@ -115,14 +115,15 @@ capture APK against the corresponding release. Test Play delivery separately.
 
 ### Store media review (2026-12-31)
 
-The five phone screenshots are 1224×2176 RGB PNGs (9:16). The Android
+The six phone screenshots are 1224×2176 RGB PNGs (9:16). The Android
 status and navigation bars were removed and side margins added without
-stretching the app. Use the four [shared screenshots](../fastlane/metadata/android/en-US/images/phoneScreenshots/)
-in order (Distro Store, Fastfetch, htop, TCP forwarding), followed by
-[ASL Files](play-assets/phoneScreenshots/5.png) for Play only. The standard
-file manager has additional storage controls. No extra Chrome screenshot
-is needed. The Python screenshot was left out because the browser requested
-a missing favicon. These captures include unreleased terminal features;
+stretching the app. Use the first four [shared screenshots](../fastlane/metadata/android/en-US/images/phoneScreenshots/)
+in order (Distro Store, Fastfetch, htop, TCP forwarding), then
+[ASL Files](play-assets/phoneScreenshots/5.png) for Play only, then the
+[Python server](../fastlane/metadata/android/en-US/images/phoneScreenshots/5.png).
+The standard file manager has additional storage controls. The server
+capture shows HTTP 200 for `/` and `/favicon.ico` on port 8090, followed
+by a manual stop with Ctrl+C. These captures include unreleased terminal features;
 verify them against the next candidate before submission.
 
 The local 87-second foreground-service recording shows Background Off/On,

@@ -381,10 +381,11 @@ proot \
 - `playPreview` inherits release settings and uses the official ASL name
   and icon for media capture. Its test key and `.debug` ID replace the
   corresponding debug installation. Only `playRelease` is for Play uploads.
-- Store media: four shared 9:16 phone screenshots are under
-  `fastlane/metadata/android/en-US/images/phoneScreenshots/`. Append
-  `docs/play-assets/phoneScreenshots/5.png` only for Play (its file manager
-  omits standard's optional all-files controls). Verify current screenshots
+- Store media: five shared 9:16 phone screenshots are under
+  `fastlane/metadata/android/en-US/images/phoneScreenshots/`. For Play,
+  insert `docs/play-assets/phoneScreenshots/5.png` before the shared
+  server screenshot (sixth in Play, fifth in standard). The Play file manager
+  omits standard's optional all-files controls. Verify current screenshots
   against the target release; they include post-v0.6.2 improvements. Keep
   raw device captures and review recordings out of Git. See `docs/PLAY.md`.
 - **HTTP demo (both flavors):** `scripts/asl-server.py` is an optional,
