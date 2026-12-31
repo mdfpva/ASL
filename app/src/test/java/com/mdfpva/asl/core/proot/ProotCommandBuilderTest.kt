@@ -106,6 +106,41 @@ class ProotCommandBuilderTest {
     }
 
     @Test
+    fun `minimal debconf images use interactive teletype only for login shells`() {
+        for (name in listOf("ubuntu", "debian", "other-version")) {
+            val root = File(filesDir, "distros/$name")
+            val module = File(root, "usr/share/perl5/Debconf/FrontEnd/Teletype.pm")
+            module.parentFile!!.mkdirs()
+            module.writeText("")
+            if (name != "other-version") {
+                File(root, "usr/bin").mkdirs()
+                File(root, "usr/bin/bash").writeText("")
+            }
+            val env = builder.buildEnvironment(builder.interactiveEnvironment(root))
+            assertEquals("teletype", env["DEBIAN_FRONTEND"])
+            assertTrue("DEBCONF_NOWARNINGS" !in env)
+        }
+        assertTrue("DEBIAN_FRONTEND" !in builder.buildEnvironment())
+        assertTrue("DEBIAN_FRONTEND" !in builder.interactiveEnvironment(rootfs))
+    }
+
+    @Test
+    fun `new sessions respect dialog tools installed after rootfs extraction`() {
+        val root = File(filesDir, "distros/ubuntu")
+        val module = File(root, "usr/share/perl5/Debconf/FrontEnd/Teletype.pm")
+        module.parentFile!!.mkdirs()
+        module.writeText("")
+        for (path in listOf("usr/bin/whiptail", "usr/bin/dialog", "usr/local/bin/dialog", "bin/whiptail")) {
+            assertEquals("teletype", builder.interactiveEnvironment(root)["DEBIAN_FRONTEND"])
+            val tool = File(root, path)
+            tool.parentFile!!.mkdirs()
+            tool.writeText("")
+            assertTrue("DEBIAN_FRONTEND" !in builder.interactiveEnvironment(root))
+            assertTrue(tool.delete())
+        }
+    }
+
+    @Test
     fun `interactive command prefers bash when it exists in the rootfs`() {
         val ubuntu = File(filesDir, "distros/ubuntu")
         File(ubuntu, "bin").mkdirs()

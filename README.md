@@ -81,6 +81,10 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
     update` for Debian/Ubuntu or `apk update` for Alpine. If refresh fails, the
     distro remains installed and the store reports `ReadyWithWarning` with the
     command to retry manually.
+  - In minimal Ubuntu and Debian terminals, ASL selects debconf's interactive
+    Teletype frontend when available and both `dialog` and `whiptail` are
+    missing. Package questions remain visible. Use `unset DEBIAN_FRONTEND`
+    to return to the distro's configured choice in the current shell.
 - **Per-distro storage and state** under `filesDir/distros/<id>` with a version
   marker in `filesDir/meta/<id>.version`; install, open terminal, browse files,
   and delete with confirmation per distro.

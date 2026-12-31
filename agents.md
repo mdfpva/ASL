@@ -14,6 +14,9 @@ ASL is a native Android app for choosing and running Linux distributions
   device before capturing store media or publishing a replacement.
 - Unreleased: fresh shell startup reuses the saved idle prompt line. Keep
   viewport measurements made before the terminal service connects.
+- Unreleased: minimal Ubuntu and Debian login sessions select the interactive
+  debconf Teletype frontend when Dialog programs are absent. Start a fresh
+  session to pick up the change on an existing installation.
 - Release v0.6.1 includes all native libraries/shims built from checked-in
   sources, the `standard`/`play` distribution flavors, and updated
   F-Droid/Play readiness docs and metadata. It keeps the v0.6.0 feature set.
@@ -254,6 +257,15 @@ proot \
   `apk update` for Alpine. This refreshes indexes only (no full upgrade). On
   failure the distro remains installed and the store reports
   `ReadyWithWarning` with a manual retry command.
+- **Interactive package configuration:** `ProotCommandBuilder.interactiveEnvironment`
+  checks the guest on each new PTY. When `Debconf/FrontEnd/Teletype.pm`
+  exists and neither `dialog` nor `whiptail` is on the guest PATH, export
+  `DEBIAN_FRONTEND=teletype`. This avoids the missing Dialog and Perl
+  Term::ReadLine fallback warnings while retaining questions. Do not silence
+  stderr, set `DEBCONF_NOWARNINGS`, force noninteractive installs, or rewrite
+  user configuration. Leave Alpine and noninteractive command environments
+  unchanged. Check `apt install fastfetch -y`, `apt install python3 -y` and
+  `dpkg --audit` on disposable Ubuntu and Debian roots with a controlling PTY.
 
 ### Terminal sessions and background mode
 

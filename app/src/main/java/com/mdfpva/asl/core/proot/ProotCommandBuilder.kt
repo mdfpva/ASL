@@ -42,23 +42,23 @@ class ProotCommandBuilder(
      */
     fun interactiveEnvironment(rootfsDir: File): Map<String, String> {
         val shell = interactiveShell(rootfsDir)
-        return if (shell == BASH_SHELL) {
-            mapOf(
-                "SHELL" to shell,
-                "HISTFILE" to "/root/.bash_history",
-                "HISTSIZE" to "10000",
-                "HISTFILESIZE" to "10000",
-                "PROMPT_COMMAND" to "history -a",
-            )
-        } else {
-            // BusyBox ash saves history to ~/.bash_history on exit, keeping the
-            // same file across all distributions.
-            mapOf(
-                "SHELL" to shell,
-                "HISTFILE" to "/root/.bash_history",
-                "HISTSIZE" to "10000",
-                "HISTFILESIZE" to "10000",
-            )
+        return buildMap {
+            put("SHELL", shell)
+            put("HISTFILE", "/root/.bash_history")
+            put("HISTSIZE", "10000")
+            put("HISTFILESIZE", "10000")
+            if (shell == BASH_SHELL) put("PROMPT_COMMAND", "history -a")
+
+            // Minimal Debian/Ubuntu images lack dialog, whiptail and often Perl
+            // Term::ReadLine. Teletype still asks questions on the interactive PTY.
+            if (entryExists(rootfsDir, "usr/share/perl5/Debconf/FrontEnd/Teletype.pm") &&
+                GUEST_PATH.split(':').none { dir ->
+                    val bin = dir.removePrefix("/")
+                    entryExists(rootfsDir, "$bin/dialog") || entryExists(rootfsDir, "$bin/whiptail")
+                }
+            ) {
+                put("DEBIAN_FRONTEND", "teletype")
+            }
         }
     }
 
