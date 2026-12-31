@@ -1,0 +1,4 @@
+• Run htop when Android restricts access to /proc/stat. CPU activity is estimated and process visibility depends on Android.
+• Fit wide terminal programs to 120 columns, pinch to zoom from 15% to 250%, or reset the zoom.
+• Avoid duplicate shell prompts after reopening a session or resizing the terminal.
+• Keep package questions interactive without missing Dialog and Readline warnings on minimal Ubuntu and Debian systems.

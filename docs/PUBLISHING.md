@@ -102,9 +102,8 @@ values in chat or commit them to Git.
 To publish a release after the secrets are configured:
 
 ```sh
-# Replace with the next version after updating versionCode/versionName in
-# app/build.gradle.kts (the Makefile reads versionName from there).
-NEXT_VERSION=v0.6.1
+# Use the versionName without a leading "v" after updating app/build.gradle.kts.
+NEXT_VERSION=0.6.3
 git push origin main
 git tag -a "v$NEXT_VERSION" -m "ASL v$NEXT_VERSION"
 git push origin "v$NEXT_VERSION"

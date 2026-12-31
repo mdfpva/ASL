@@ -22,7 +22,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 
 ## Status
 
-- Release: **v0.6.2** (versionCode 13, versionName `0.6.2`).
+- Release: **v0.6.3** (versionCode 14, versionName `0.6.3`).
+- **Fit width** targets 120 columns. Pinch to zoom from 15% to 250%.
+  Restarting the terminal reuses recognized idle prompt lines. Both flavors
+  support `htop` on Android devices that restrict `/proc/stat` and keep
+  package configuration interactive on minimal Debian and Ubuntu systems.
 - Restart stopped terminal sessions, keep the prompt after Clear, and copy
   files between Android folders and `~/storage` through **ASL storage**.
 - Highlights since v0.6.0: all bundled native libraries and compatibility

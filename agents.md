@@ -7,14 +7,12 @@ ASL is a native Android app for choosing and running Linux distributions
 
 ### Current status
 
-- Latest release: **v0.6.2** (versionCode 13, versionName `0.6.2`).
-- Unreleased: PRoot compatibility for restricted Android process statistics
-  and terminal zoom/width controls for all distro versions. The published
-  v0.6.2 packages predate these changes. Validate the new `playPreview` on
-  device before capturing store media or publishing a replacement.
-- Unreleased: fresh shell startup reuses the saved idle prompt line. Keep
+- Latest release: **v0.6.3** (versionCode 14, versionName `0.6.3`).
+- Both flavors include PRoot compatibility for restricted Android process
+  statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
+- Fresh shell startup reuses the saved idle prompt line. Keep
   viewport measurements made before the terminal service connects.
-- Unreleased: minimal Ubuntu and Debian login sessions select the interactive
+- Minimal Ubuntu and Debian login sessions select the interactive
   debconf Teletype frontend when Dialog programs are absent. Start a fresh
   session to pick up the change on an existing installation.
 - Release v0.6.1 includes all native libraries/shims built from checked-in
@@ -34,7 +32,7 @@ ASL is a native Android app for choosing and running Linux distributions
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
   public development remains active.
 - Google Play Console account created (user confirmed). **Production blocked**
-  as of 2026-12-29. No Play submission confirmed. See the release checks below
+  as of 2026-12-31. Account verification is pending. See the release checks below
   and `docs/PLAY.md` for evidence and outstanding work.
 - Release v0.6.2: both flavors filter native libraries to
   `arm64-v8a`, disable Android backup and exclude private data from device
@@ -541,6 +539,19 @@ until verified. A signed bundle alone does not establish Play eligibility.
 - [ ] Public APIs and important behavior are documented in English.
 
 ## Roadmap
+
+Planned milestones, subject to testing and explicit release approval:
+
+- **v0.6.4:** audit security, data integrity, performance, stability and
+  Android compatibility. Address confirmed regressions before adding features.
+- **v0.7.0 / v0.7.1:** distro backup and restore, then storage usage reporting.
+- **v0.8.0 / v0.9.0:** terminal customization, then multiple sessions per distro.
+- **v0.10.0:** local rootfs imports with archive validation.
+- **v0.11.0 / v0.12.0:** tablets and external displays, then Android TV and desktop mode.
+- **v1.0.0:** stable milestone after the core workflows have matured.
+  Graphical Linux support remains a separate investigation without a target version.
+
+### Previous milestones and longer-term directions
 
 1. **Core app (`v0.5.2`):** distro installation, PRoot, persistent terminal,
    Android storage integration, and Compose UI are implemented.

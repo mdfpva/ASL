@@ -4,6 +4,12 @@ ASL is **not submitted to Google Play yet**. This document prepares the
 technical build and the Play Console declarations. Do not upload or roll out a
 release until the user confirms testing and explicitly asks for it.
 
+## v0.6.3 — version code 14
+
+The standard APK and Play bundle share the terminal, PRoot statistics and
+debconf fixes. The Play Console account is awaiting verification. Resolve
+the executable delivery policy and complete the release checks before upload.
+
 ## Signed release verification — 2026-12-30
 
 [ASL v0.6.2](https://github.com/mdfpva/ASL/releases/tag/v0.6.2), code 13,
@@ -123,8 +129,8 @@ in order (Distro Store, Fastfetch, htop, TCP forwarding), then
 [Python server](../fastlane/metadata/android/en-US/images/phoneScreenshots/5.png).
 The standard file manager has additional storage controls. The server
 capture shows HTTP 200 for `/` and `/favicon.ico` on port 8090, followed
-by a manual stop with Ctrl+C. These captures include unreleased terminal features;
-verify them against the next candidate before submission.
+by a manual stop with Ctrl+C. These captures show v0.6.3 terminal features;
+verify them against the Play candidate before submission.
 
 The local 87-second foreground-service recording shows Background Off/On,
 an HTTP request to the Python server on loopback port 8080, notification
@@ -315,7 +321,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] ASL's native runtime and shims are built from checked-in source.
 - [x] Signed AAB build path and release-workflow artifact.
 - [x] Privacy policy text.
-- [x] Store text, short/full descriptions, and version 13 changelog.
+- [x] Store text, short/full descriptions, and version 14 changelog.
 - [x] 512×512 store icon.
 - [x] Package the updated privacy policy offline and configure backup exclusions.
 - [ ] Verify the policy on device, publish the current revision online and complete Data safety.
