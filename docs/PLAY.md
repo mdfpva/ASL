@@ -29,7 +29,7 @@ entries against the expected signing certificate. Confirm Play acceptance
 separately.
 
 The standard APK and Play bundle share the terminal, PRoot statistics and
-debconf fixes. The Play Console account is awaiting verification. Resolve
+debconf fixes. The user confirmed developer account verification. Resolve
 the executable delivery policy and complete the release checks before upload.
 
 ## Signed release verification — 2026-12-30
@@ -77,19 +77,31 @@ the expected ChromeOS x86_64 warning for the arm64-only build.
   device when testing rotation and background sessions. The two asset shims
   are for guest glibc/musl, not Android JNI. Verify guest tools after updates.
 
-### Draft for Play developer support (not sent)
+## Step 2 — Policy clarification (submission unconfirmed)
 
-> ASL (com.mdfpva.asl) is a rootless terminal for Android. The app bundle
-> contains PRoot, its loader and compatibility libraries. When the user
-> selects a Linux distribution, ASL downloads a checksum-verified archive
-> from an external distribution source. It contains native ARM64 ELF binaries
-> and shared libraries. PRoot translates system calls; the CPU executes the
-> native code directly. ASL runs a package-index refresh on installation.
-> Users can then install further native binaries via apt or apk inside Linux.
-> The Play flavor does not install Android packages or update ASL externally.
-> Does this model comply with the executable-code provisions of Device and
-> Network Abuse? If delivery of the base filesystem through Play is required,
-> how does the policy apply to user-initiated package installation afterward?
+Use [Play Console Help](https://support.google.com/googleplay/android-developer/gethelp)
+with the verified account. Keep private case details out of Git. A support
+response is guidance, not approval of a particular release.
+
+**Subject:** Native Linux downloads via PRoot – Device and Network Abuse policy
+
+> Hello Google Play Developer Support,
+>
+> I am seeking guidance before submitting ASL (com.mdfpva.asl), a rootless
+> Linux terminal for Android. The app bundle includes PRoot and its loader.
+> PRoot translates system calls; the CPU executes ARM64 Linux binaries
+> directly. The Play build does not install Android apps or update ASL externally.
+>
+> 1. When a user selects Ubuntu, Debian or Alpine, ASL downloads a
+> checksum-verified root filesystem from an external source. It contains
+> native ELF executables and shared libraries. ASL then refreshes package
+> indexes. Is this allowed under the Device and Network Abuse policy?
+> 2. If the base filesystem must be delivered through Google Play, may
+> users still download and run native Linux packages from external
+> repositories using apt or Alpine's apk package manager?
+>
+> Please point me to the applicable requirements for both cases.
+> Source: https://github.com/mdfpva/ASL
 
 ## Assessment of v0.6.1 — 2026-12-29: blocked for production
 
@@ -319,7 +331,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - **Storage and installer permissions:** do not submit the
      `standard` APK/AAB to Play; it requests `MANAGE_EXTERNAL_STORAGE` and
      `REQUEST_INSTALL_PACKAGES`.
-7. **Policy blocker:** [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)
+7. **Policy blocker:** [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
    prohibits downloading executable code outside Play, with a specific VM or
    interpreter exception. ASL downloads native Linux executables and libraries
    and runs them through PRoot. Private storage and checksum verification do
@@ -336,7 +348,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 
 ## Current Play readiness status
 
-- [x] Play Console account created (user confirmed).
+- [x] Play Console developer account created and verified (user confirmed).
 - [x] `play` flavor omits all-files access and APK installation permissions.
 - [ ] Resolve executable delivery policy and confirm the signed bundle's ABI splits.
 - [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.

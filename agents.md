@@ -36,9 +36,12 @@ ASL is a native Android app for choosing and running Linux distributions
 - F-Droid [MR !64888](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/64888)
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
   public development remains active.
-- Google Play Console account created (user confirmed). **Production blocked**
-  as of 2026-12-31. Account verification is pending. See the release checks below
-  and `docs/PLAY.md` for evidence and outstanding work.
+- Google Play Console developer account verified (user confirmed, 2026-12-31).
+  Step 2: request policy guidance through Play Console Help. The draft in
+  `docs/PLAY.md` covers both native rootfs downloads and subsequent package
+  installs. Submission of the request and a response are unconfirmed.
+  Account verification does not establish app approval. Keep the AAB on hold
+  pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to
   `arm64-v8a`, disable Android backup and exclude private data from device
   transfer. Distro Store → Privacy policy reads a bundled copy of
@@ -494,7 +497,8 @@ until verified. A signed bundle alone does not establish Play eligibility.
   AAB with `bundletool validate`, `dump manifest`, `dump config`, `jarsigner`
   and `keytool`. Check the current target API, version code, upload certificate,
   permissions, extracted native libraries and 16 KB ELF alignment.
-- [ ] Confirm account verification, package availability, signing identity,
+- [x] Developer account verification confirmed by the user.
+- [ ] Confirm account type, app registration, package availability, signing identity,
   contact email, listing assets, app content forms and `specialUse` service
   declaration with a demonstration video. Check the Console for testing rules.
 - [ ] With authorization, test Play-delivered splits on arm64 devices with
