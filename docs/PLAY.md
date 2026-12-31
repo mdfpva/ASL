@@ -132,6 +132,28 @@ no TCP forward was active in that recording. Review the Chrome profile
 image for privacy before sharing. Keep the recording out of the public
 repository and provide a reviewer-accessible link in Play Console.
 
+### Optional Python server capture
+
+With Python 3.7+ installed, copy [asl-server.py](../scripts/asl-server.py)
+into **ASL storage** using **ASL Files**. Run the following in a terminal:
+
+```sh
+clear
+python3 ~/storage/asl-server.py --port 8090
+```
+
+Enable **Background: On** and visit `http://127.0.0.1:8090/` in the browser.
+Return to ASL and check the response status for `/`. Browsers may cache
+icons; visit `http://127.0.0.1:8090/favicon.ico` to request it explicitly.
+Both paths should return 200. No port forward is required for direct access.
+Use Ctrl+C to stop the server. An occupied port requires a different port
+on both sides or stopping the previous server first.
+
+This example serves only the page and icon from memory. It does not change
+Python's standard file server or any distro settings. For a file-based demo,
+use `python3 -m http.server 8080 --bind 127.0.0.1 --directory "$HOME/demo"`
+with both `index.html` and a valid `favicon.ico` in that directory.
+
 ## Play build flavor
 
 The `play` flavor is the only variant suitable for Google Play:

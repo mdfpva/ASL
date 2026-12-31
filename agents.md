@@ -387,6 +387,15 @@ proot \
   omits standard's optional all-files controls). Verify current screenshots
   against the target release; they include post-v0.6.2 improvements. Keep
   raw device captures and review recordings out of Git. See `docs/PLAY.md`.
+- **HTTP demo (both flavors):** `scripts/asl-server.py` is an optional,
+  standalone Python 3.7+ example for all distros. Run it explicitly from
+  ASL storage. It binds only to `127.0.0.1`, serves an in-memory HTML page
+  and a real ICO file, and returns 404 for unknown paths. Run
+  `python3 scripts/test-asl-server.py` to check responses. For the stock
+  `python3 -m http.server`, put `favicon.ico` alongside `index.html` in the
+  directory actually served. An empty `touch` placeholder is not an icon.
+  Check the request path and port before diagnosing a 404. Never filter
+  errors, intercept guest HTTP traffic or populate user web roots at startup.
 - `minSdk 26`, `targetSdk 36`, `compileSdk 37` with minor version 2.
 - JDK 17; Gradle 9.9.4.
 - PRoot host tools: GNU Make, GNU awk and binutils (`readelf`).
