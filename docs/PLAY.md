@@ -79,7 +79,8 @@ the expected ChromeOS x86_64 warning for the arm64-only build.
 
 ## Step 2 — Policy clarification (submission unconfirmed)
 
-Use [Play Console Help](https://support.google.com/googleplay/android-developer/gethelp)
+Open **Help** (**Ajuda**) in the ASL dashboard footer or use
+[Play Console Help](https://support.google.com/googleplay/android-developer/gethelp)
 with the verified account. Keep private case details out of Git. A support
 response is guidance, not approval of a particular release.
 
@@ -349,6 +350,10 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 ## Current Play readiness status
 
 - [x] Play Console developer account created and verified (user confirmed).
+- [x] ASL app created. The dashboard reviewed on 2026-12-31 confirms that
+  internal testing is optional. Complete app setup to unlock closed testing.
+  At least 12 testers must remain opted in for 14 consecutive days before
+  applying for production access.
 - [x] `play` flavor omits all-files access and APK installation permissions.
 - [ ] Resolve executable delivery policy and confirm the signed bundle's ABI splits.
 - [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.

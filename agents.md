@@ -37,7 +37,8 @@ ASL is a native Android app for choosing and running Linux distributions
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
   public development remains active.
 - Google Play Console developer account verified (user confirmed, 2026-12-31).
-  Step 2: request policy guidance through Play Console Help. The draft in
+  ASL app created. Step 2: use the dashboard footer's Help link (Ajuda)
+  to request policy guidance. The draft in
   `docs/PLAY.md` covers both native rootfs downloads and subsequent package
   installs. Submission of the request and a response are unconfirmed.
   Account verification does not establish app approval. Keep the AAB on hold
@@ -498,7 +499,10 @@ until verified. A signed bundle alone does not establish Play eligibility.
   and `keytool`. Check the current target API, version code, upload certificate,
   permissions, extracted native libraries and 16 KB ELF alignment.
 - [x] Developer account verification confirmed by the user.
-- [ ] Confirm account type, app registration, package availability, signing identity,
+- [x] ASL dashboard confirmed app creation and the closed testing requirement:
+  complete app setup, then keep at least 12 testers opted in for 14 continuous
+  days before applying for production access. Internal testing is optional.
+- [ ] Confirm account type, package availability, signing identity,
   contact email, listing assets, app content forms and `specialUse` service
   declaration with a demonstration video. Check the Console for testing rules.
 - [ ] With authorization, test Play-delivered splits on arm64 devices with
