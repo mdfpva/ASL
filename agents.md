@@ -41,19 +41,13 @@ ASL is a native Android app for choosing and running Linux distributions
   request on 2026-12-31. A specialist response is pending; the quoted
   response time is two business days. The automated recommendation flagged
   both native rootfs downloads and subsequent package installs as risks.
-  Step 3: user reported completing privacy, app access, ads and the IARC
-  questionnaire. The summary shows online content and PEGI 3; confirm the
-  saved status in Console. Target audience step 1 shows 13–15, 16–17 and
-  18+ selected (draft). Review the regional Families policy requirements
-  in `docs/PLAY.md` before submission. Data safety showed No for collection
-  or sharing; verify the answer and saved status before review. The user
-  reported answering No for government apps. Current: default en-US store
-  listing. Tags remain unselected; verify category and public contacts.
-  Store listings shows the default listing ready to send for review on
-  2026-12-31. Verify AI asset labels before submission; the overview does
-  not show the selection. Check the dashboard for remaining setup tasks.
-  Verify saved financial, advertising ID and health declarations on the
-  dashboard. See `docs/PLAY.md` for suggested listing details.
+  Step 4: the 2026-12-31 dashboard shows `com.mdfpva.asl`, no remaining
+  setup checklist and closed testing unlocked. Select countries/regions
+  and testers next. Zero opted in; release preview and submission locked.
+  The en-US listing is ready to send for review. The dashboard does not
+  expose individual answers. Verify saved declarations, especially Data
+  safety (No in draft), Families requirements for the 13+ audience, AI
+  asset labels, category and contacts before submission. See `docs/PLAY.md`.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to
@@ -513,10 +507,10 @@ until verified. A signed bundle alone does not establish Play eligibility.
   and `keytool`. Check the current target API, version code, upload certificate,
   permissions, extracted native libraries and 16 KB ELF alignment.
 - [x] Developer account verification confirmed by the user.
-- [x] ASL dashboard confirmed app creation and the closed testing requirement:
-  complete app setup, then keep at least 12 testers opted in for 14 continuous
-  days before applying for production access. Internal testing is optional.
-- [ ] Confirm account type, package availability, signing identity,
+- [x] ASL dashboard confirmed package name and closed track setup access.
+- [ ] Keep at least 12 testers opted in for 14 continuous days before
+  applying for production access. Internal testing is optional.
+- [ ] Confirm account type, signing identity,
   contact email, listing assets, app content forms and `specialUse` service
   declaration with a demonstration video. Check the Console for testing rules.
 - [ ] With authorization, test Play-delivered splits on arm64 devices with

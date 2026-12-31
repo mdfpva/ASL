@@ -344,8 +344,8 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - **Advertising ID:** No. The v0.6.3 Play bundle manifest and three DEX
      files showed no AD_ID permission or AdvertisingIdClient references.
    - **Health:** No health features.
-   - **Save status:** Confirm financial features, advertising ID and health
-     on the dashboard. Store settings do not show completion of these forms.
+   - **Save status:** Verify financial features, advertising ID and health
+     under App content. The dashboard does not show individual responses.
    - **Data safety status:** The captured form showed No for collection or
      sharing. Verify this answer and the saved status before submission.
    - **Data safety:** review the current questionnaire against actual data
@@ -380,10 +380,15 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 ## Current Play readiness status
 
 - [x] Play Console developer account created and verified (user confirmed).
-- [x] ASL app created. The dashboard reviewed on 2026-12-31 confirms that
-  internal testing is optional. Complete app setup to unlock closed testing.
-  At least 12 testers must remain opted in for 14 consecutive days before
-  applying for production access.
+- [x] The 2026-12-31 dashboard shows ASL (`com.mdfpva.asl`) with closed
+      testing unlocked and no outstanding app setup checklist. Internal
+      testing is optional. Closed release creation is available; preview,
+      confirmation and submission for review are locked.
+- [ ] Select closed testing countries/regions and testers. Keep the AAB on
+      hold pending policy clarification and explicit upload authorization.
+- [ ] Dashboard: zero testers opted in. After release, at least 12 testers
+      must remain opted in for 14 consecutive days before applying for
+      production access. Record feedback and resulting changes.
 - [x] `play` flavor omits all-files access and APK installation permissions.
 - [ ] Resolve executable delivery policy and confirm the signed bundle's ABI splits.
 - [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.
@@ -398,6 +403,5 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] Capture at least two phone screenshots.
 - [ ] Confirm screenshots match the final build and provide a privacy-reviewed
       foreground-service video URL.
-- [ ] Create Play Console app, enroll Play App Signing, complete
-      declarations/questionnaires.
+- [ ] Enroll Play App Signing and verify final declarations/questionnaires.
 - [ ] Internal testing, applicable closed testing, production access and user approval.
