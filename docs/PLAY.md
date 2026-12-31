@@ -317,11 +317,17 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
      The app is a local terminal/Linux environment; Linux distro logins are
      user-created inside their own rootfs and are not required to browse the
      store or launch the app.
-   - **Content rating:** Complete the questionnaire; this is a utility/developer
-     tool with no user-generated public content, gambling, violence, or
-     purchases. Answer accurately.
-   - **Target audience:** General/13+ utility audience; not designed for
-     children. Confirm in the questionnaire.
+   - **Content rating (2026-12-31):** The user reported submitting the IARC
+     questionnaire after completing privacy, app access and ads. The Console
+     summary shows All Other App Types and online content. It does not show
+     every answer. Preview: PEGI 3 (Europe), Everyone (North America), all
+     ages (Brazil and Germany), 3+ (Russia, South Korea and IARC Generic).
+     No content descriptors were listed. The captured page still offered
+     Save; verify completion on the dashboard before review.
+   - **Target audience:** Proposed 13+ (13–15, 16–17 and 18+) only if ASL
+     is intended for teens and adults. Confirm the intended audience separately
+     from the content rating. Review [Google’s age group guidance](https://support.google.com/googleplay/android-developer/answer/9285070)
+     because some regions treat teens as children.
    - **Government apps / financial features / health:** No for all.
    - **Data safety:** review the current questionnaire against actual data
      flows, including third-party mirrors, automatic package-index refresh,

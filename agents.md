@@ -41,7 +41,10 @@ ASL is a native Android app for choosing and running Linux distributions
   request on 2026-12-31. A specialist response is pending; the quoted
   response time is two business days. The automated recommendation flagged
   both native rootfs downloads and subsequent package installs as risks.
-  Step 3: configure app content, starting with the privacy URL in `docs/PLAY.md`.
+  Step 3: user reported completing privacy, app access, ads and the IARC
+  questionnaire. The summary shows online content and PEGI 3; confirm the
+  saved status in Console. Next: target audience, then Data safety. See
+  `docs/PLAY.md` for regional results and the proposed audience.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to
