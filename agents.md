@@ -37,10 +37,11 @@ ASL is a native Android app for choosing and running Linux distributions
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
   public development remains active.
 - Google Play Console developer account verified (user confirmed, 2026-12-31).
-  ASL app created. Step 2: use the dashboard footer's Help link (Ajuda)
-  to request policy guidance. The draft in
-  `docs/PLAY.md` covers both native rootfs downloads and subsequent package
-  installs. Submission of the request and a response are unconfirmed.
+  ASL app created. The user confirmed submission of the Play policy support
+  request on 2026-12-31. A specialist response is pending; the quoted
+  response time is two business days. The automated recommendation flagged
+  both native rootfs downloads and subsequent package installs as risks.
+  Step 3: configure app content, starting with the privacy URL in `docs/PLAY.md`.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to
@@ -484,6 +485,7 @@ Recheck these items for each candidate. Record the version code, AAB SHA-256,
 date, test results and outstanding issues in `docs/PLAY.md`. Keep a check open
 until verified. A signed bundle alone does not establish Play eligibility.
 
+- [x] Submit the executable-code policy inquiry to Play support (user confirmed).
 - [ ] Resolve the Google Play executable-download policy for native rootfs
   binaries and subsequent package installs. PRoot runs native code. Do not
   assume the VM/interpreter exception applies. Preserve the rootless `standard`

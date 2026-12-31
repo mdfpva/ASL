@@ -77,12 +77,17 @@ the expected ChromeOS x86_64 warning for the arm64-only build.
   device when testing rotation and background sessions. The two asset shims
   are for guest glibc/musl, not Android JNI. Verify guest tools after updates.
 
-## Step 2 — Policy clarification (submission unconfirmed)
+## Step 2 — Policy clarification (submitted, awaiting response)
 
-Open **Help** (**Ajuda**) in the ASL dashboard footer or use
-[Play Console Help](https://support.google.com/googleplay/android-developer/gethelp)
-with the verified account. Keep private case details out of Git. A support
-response is guidance, not approval of a particular release.
+On 2026-12-31 the user confirmed submitting a request through Play Console
+Help. The quoted response time is two business days. The automated reply
+flagged external native downloads via both rootfs archives and package
+managers. The user requested specialist guidance, including whether Play
+delivery of the base filesystem would address the initial download.
+Keep private case details out of Git. A support response is guidance, not
+approval of a particular release. Continue app setup while awaiting a reply.
+
+### Original short draft (the submitted request was expanded)
 
 **Subject:** Native Linux downloads via PRoot – Device and Network Abuse policy
 
