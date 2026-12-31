@@ -192,8 +192,8 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    under `fastlane/metadata/android/en-US/images/` if available. A recipe like
    the following belongs in `fdroiddata/metadata/com.mdfpva.asl.yml` and must
    be submitted as a merge request; update the commit/version fields for each
-   release. The example below matches the `v0.6.1` release that introduced this
-   source-built native build (the earlier `v0.6.0` tag predates it):
+   release. The example below targets `v0.6.3`. Recheck eligibility and
+   reproducibility before submitting a new merge request:
 
    ```yaml
    Categories:
@@ -212,9 +212,9 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    Binaries: https://github.com/mdfpva/ASL/releases/download/v%v/ASL-v%v.apk
 
    Builds:
-     - versionName: 0.6.1
-       versionCode: 12
-       commit: d3789c4e4f0596cfe9995d61718cd9102bc7d01d
+     - versionName: 0.6.3
+       versionCode: 14
+       commit: 7568af18bd86bd68f19c59da3806a9e31c563842
        sudo:
          - apt-get update
          - apt-get install -y --no-install-recommends make gawk binutils
@@ -229,11 +229,11 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
    AutoUpdateMode: Version
    UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
    UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
-   CurrentVersion: 0.6.1
-   CurrentVersionCode: 12
+   CurrentVersion: 0.6.3
+   CurrentVersionCode: 14
    ```
 
-   Use `git rev-list -n 1 v0.6.1` for the full commit hash. The
+   Use `git rev-list -n 1 v0.6.3` for the full commit hash. The
    `AllowedAPKSigningKeys` value is the SHA-256 of the release signing
    certificate (from `apksigner verify --print-certs`); rotate it only if the
    signing key changes. For future releases,

@@ -8,6 +8,11 @@ ASL is a native Android app for choosing and running Linux distributions
 ### Current status
 
 - Latest release: **v0.6.3** (versionCode 14, versionName `0.6.3`).
+- [GitHub release](https://github.com/mdfpva/ASL/releases/tag/v0.6.3)
+  published on 2026-12-31 at `7568af18bd86bd68f19c59da3806a9e31c563842`.
+  Both flavors passed 131 tests each. Signed artifacts, checksums and
+  outstanding Play checks are recorded in `docs/PLAY.md`. The next planned
+  milestone is the v0.6.4 audit; it requires separate approval.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
 - Fresh shell startup reuses the saved idle prompt line. Keep

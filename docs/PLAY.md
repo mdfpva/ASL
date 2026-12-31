@@ -4,7 +4,29 @@ ASL is **not submitted to Google Play yet**. This document prepares the
 technical build and the Play Console declarations. Do not upload or roll out a
 release until the user confirms testing and explicitly asks for it.
 
-## v0.6.3 — version code 14
+## Signed release verification — 2026-12-31
+
+[ASL v0.6.3](https://github.com/mdfpva/ASL/releases/tag/v0.6.3), code 14,
+passed [CI](https://github.com/mdfpva/ASL/actions/runs/52904722448) at
+`7568af18bd86bd68f19c59da3806a9e31c563842`. Both downloaded artifacts
+matched `SHA256SUMS` and the existing ASL signing certificate:
+
+- `ASL-v0.6.3.apk`: `7a39dec135a9db9189d504626a699d96fe2c17fb927cb79aa33895048b42ec2a`
+- `ASL-v0.6.3-play.aab`: `1a17ac1a9cfd85585778c623001dc2f8bcf219fbf77d370b30cdc30a163b3dc4`
+
+Both debug flavors passed 131 tests each. Play release lint reported 0 errors
+and 34 warnings. The signed packages have identical ARM64 native payloads;
+all eight ELF files have 16 KB LOAD alignment. The signed APK's PRoot
+passed `scripts/test-htop.py` against Alpine, Ubuntu and Debian on Android.
+This tests the extracted runtime, not Play-delivered splits or an in-place
+app upgrade.
+
+Bundletool 1.18.3 validated the bundle. The manifest targets API 36, has
+backup disabled and native extraction enabled, and omits the two restricted
+permissions present in standard. `jarsigner` verified the bundle with the
+previous streaming-manifest warning. `JarFile` verified all 267 payload
+entries against the expected signing certificate. Confirm Play acceptance
+separately.
 
 The standard APK and Play bundle share the terminal, PRoot statistics and
 debconf fixes. The Play Console account is awaiting verification. Resolve
