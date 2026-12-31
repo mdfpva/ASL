@@ -43,8 +43,10 @@ ASL is a native Android app for choosing and running Linux distributions
   both native rootfs downloads and subsequent package installs as risks.
   Step 3: user reported completing privacy, app access, ads and the IARC
   questionnaire. The summary shows online content and PEGI 3; confirm the
-  saved status in Console. Next: target audience, then Data safety. See
-  `docs/PLAY.md` for regional results and the proposed audience.
+  saved status in Console. Target audience step 1 shows 13–15, 16–17 and
+  18+ selected (draft). Review the regional Families policy requirements
+  in `docs/PLAY.md` before submission. Next: App details, then the remaining
+  audience steps and Data safety.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to

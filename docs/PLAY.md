@@ -324,10 +324,14 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
      ages (Brazil and Germany), 3+ (Russia, South Korea and IARC Generic).
      No content descriptors were listed. The captured page still offered
      Save; verify completion on the dashboard before review.
-   - **Target audience:** Proposed 13+ (13–15, 16–17 and 18+) only if ASL
-     is intended for teens and adults. Confirm the intended audience separately
-     from the content rating. Review [Google’s age group guidance](https://support.google.com/googleplay/android-developer/answer/9285070)
-     because some regions treat teens as children.
+   - **Target audience (draft, 2026-12-31):** Step 1 shows 13–15, 16–17
+     and 18+ selected. The Console warns that some regions treat teens as
+     children. Before submission, review the [Families Policy](https://support.google.com/googleplay/android-developer/answer/9893335)
+     for accessible content, external repositories, SDKs, APIs and data
+     flows. ASL has no ads. Assess whether the entire app meets applicable
+     requirements or a neutral age screen with appropriate safeguards is
+     needed. Check the [age group guidance](https://support.google.com/googleplay/android-developer/answer/9285070)
+     independently of the IARC rating. App details and final summary pending.
    - **Government apps / financial features / health:** No for all.
    - **Data safety:** review the current questionnaire against actual data
      flows, including third-party mirrors, automatic package-index refresh,
