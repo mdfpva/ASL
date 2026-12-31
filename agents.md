@@ -42,8 +42,9 @@ ASL is a native Android app for choosing and running Linux distributions
   response time is two business days. The automated recommendation flagged
   both native rootfs downloads and subsequent package installs as risks.
   Step 4: the 2026-12-31 dashboard shows `com.mdfpva.asl`, no remaining
-  setup checklist and closed testing unlocked. Select countries/regions
-  and testers next. Zero opted in; release preview and submission locked.
+  setup checklist and closed testing unlocked. The Alpha track is inactive
+  with zero countries/regions targeted. Select testers' Play account countries,
+  then configure testers. Zero opted in; preview and submission locked.
   The en-US listing is ready to send for review. The dashboard does not
   expose individual answers. Verify saved declarations, especially Data
   safety (No in draft), Families requirements for the 13+ audience, AI

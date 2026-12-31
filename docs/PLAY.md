@@ -384,7 +384,9 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
       testing unlocked and no outstanding app setup checklist. Internal
       testing is optional. Closed release creation is available; preview,
       confirmation and submission for review are locked.
-- [ ] Select closed testing countries/regions and testers. Keep the AAB on
+- [ ] Closed testing → Alpha is inactive with zero countries/regions targeted.
+      Select [countries/regions](https://support.google.com/googleplay/android-developer/answer/7550024)
+      based on testers' Google Play account countries, then configure testers. Keep the AAB on
       hold pending policy clarification and explicit upload authorization.
 - [ ] Dashboard: zero testers opted in. After release, at least 12 testers
       must remain opted in for 14 consecutive days before applying for
