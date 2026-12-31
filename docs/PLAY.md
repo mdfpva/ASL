@@ -113,6 +113,25 @@ files, eight native files and the policy matched the AAB byte for byte.
 A fresh Termux build can produce different native files. Verify any new
 capture APK against the corresponding release. Test Play delivery separately.
 
+### Store media review (2026-12-31)
+
+The five phone screenshots are 1224×2176 RGB PNGs (9:16). The Android
+status and navigation bars were removed and side margins added without
+stretching the app. Use the four [shared screenshots](../fastlane/metadata/android/en-US/images/phoneScreenshots/)
+in order (Distro Store, Fastfetch, htop, TCP forwarding), followed by
+[ASL Files](play-assets/phoneScreenshots/5.png) for Play only. The standard
+file manager has additional storage controls. No extra Chrome screenshot
+is needed. The Python screenshot was left out because the browser requested
+a missing favicon. These captures include unreleased terminal features;
+verify them against the next candidate before submission.
+
+The local 87-second foreground-service recording shows Background Off/On,
+an HTTP request to the Python server on loopback port 8080, notification
+return, Stop session and restart. It demonstrates background execution;
+no TCP forward was active in that recording. Review the Chrome profile
+image for privacy before sharing. Keep the recording out of the public
+repository and provide a reviewer-accessible link in Play Console.
+
 ## Play build flavor
 
 The `play` flavor is the only variant suitable for Google Play:
@@ -219,7 +238,7 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - `icon.png`: 512×512 32-bit PNG (a matching 512×512 icon is checked in);
    - `featureGraphic.png`: 1024×500 RGB PNG banner (checked in);
    - `phoneScreenshots/1.png`, `2.png`, ...: at least 2 phone screenshots
-     (PNG/JPEG, 16:9 or 9:16, 320–3840 px; still to be captured on device);
+     (PNG/JPEG, 16:9 or 9:16, 320–3840 px; see the store media review above);
    - optionally 7-inch/10-inch tablet screenshots in
      `sevenInchScreenshots/` and `tenInchScreenshots/`.
 5. **Privacy policy URL:** enter the hosted `PRIVACY.md` HTTPS URL.
@@ -278,7 +297,9 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] Package the updated privacy policy offline and configure backup exclusions.
 - [ ] Verify the policy on device, publish the current revision online and complete Data safety.
 - [x] Create the 1024×500 feature graphic.
-- [ ] Capture at least two phone screenshots.
+- [x] Capture at least two phone screenshots.
+- [ ] Confirm screenshots match the final build and provide a privacy-reviewed
+      foreground-service video URL.
 - [ ] Create Play Console app, enroll Play App Signing, complete
       declarations/questionnaires.
 - [ ] Internal testing, applicable closed testing, production access and user approval.

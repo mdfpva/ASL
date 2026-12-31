@@ -381,6 +381,12 @@ proot \
 - `playPreview` inherits release settings and uses the official ASL name
   and icon for media capture. Its test key and `.debug` ID replace the
   corresponding debug installation. Only `playRelease` is for Play uploads.
+- Store media: four shared 9:16 phone screenshots are under
+  `fastlane/metadata/android/en-US/images/phoneScreenshots/`. Append
+  `docs/play-assets/phoneScreenshots/5.png` only for Play (its file manager
+  omits standard's optional all-files controls). Verify current screenshots
+  against the target release; they include post-v0.6.2 improvements. Keep
+  raw device captures and review recordings out of Git. See `docs/PLAY.md`.
 - `minSdk 26`, `targetSdk 36`, `compileSdk 37` with minor version 2.
 - JDK 17; Gradle 9.9.4.
 - PRoot host tools: GNU Make, GNU awk and binutils (`readelf`).
