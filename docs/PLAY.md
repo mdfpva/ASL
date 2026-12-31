@@ -387,8 +387,10 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] Alpha → Testers shows country selection complete (1/4, inactive).
       Verify [territories](https://support.google.com/googleplay/android-developer/answer/7550024)
       against testers' Play account countries; the tab omits the exact list.
-- [ ] Email lists selected; create and select a private tester list, set
-      feedback to `mdfpva@outlook.com` and save. Keep participant details
+- [ ] Google Groups selected in the latest tester form. [Create a group](https://support.google.com/groups/answer/2464926)
+      outside Play Console, restrict member list visibility, then enter the
+      group email in Alpha → Testers, set feedback to `mdfpva@outlook.com`
+      and save. Group members must also opt in to the test. Keep participant details
       out of Git. Share the opt-in link after the test is published.
       Keep the AAB on hold pending policy clarification and explicit authorization.
 - [ ] Dashboard: zero testers opted in. After release, at least 12 testers
