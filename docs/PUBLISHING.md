@@ -248,5 +248,10 @@ F-Droid-provided Android NDK; no prebuilt ELF binaries are stored in Git.
 
 ## Google Play
 
+For each paired build, run `python3 scripts/check-android-package.py STANDARD.apk PLAY.aab`.
+The check requires identical ASL native libraries and compatibility shims
+across both packages. CI also runs it on the two debug APKs. Run the
+checker separately when inspecting packages from different builds.
+
 See [`PLAY.md`](PLAY.md) for the Play Console setup, data safety/app content
 answers, signing/upload-key notes, and store asset checklist.

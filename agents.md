@@ -396,6 +396,21 @@ proot \
 
 ## Development workflow
 
+### Keep standard and Play in sync
+
+- Maintain `standard` (GitHub/F-Droid) alongside `play` for every relevant
+  improvement. Put shared terminal, distro, package manager, PRoot, storage
+  and UI fixes in common sources. Review both variants even when an issue
+  was discovered in `playPreview`. Keep permission, APK handoff and
+  distribution-specific UI differences intentional.
+- Test both flavors and verify the standard APK alongside the Play package.
+  Pass packages from the same build together to `scripts/check-android-package.py`
+  to compare the bundled native runtime and shims. Use separate invocations
+  for unrelated builds. Check the restricted permissions separately.
+- Commit completed changes locally with their tests and documentation.
+  Update this file when behavior or release procedures change. Never push,
+  bump, sign for publication or publish without explicit authorization.
+
 ### Feature work
 
 1. Review the request and identify affected layers.
