@@ -311,10 +311,11 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - `phoneScreenshots/1.png`, `2.png`, ...: at least 2 phone screenshots
      (PNG/JPEG, 16:9 or 9:16, 320–3840 px; see the store media review above);
    - the en-US listing reached review with the icon, feature graphic and
-     six phone screenshots. Both tablet fields were empty. Final save and
-     validation are unconfirmed. Follow the [AI asset declaration guidance](https://support.google.com/googleplay/android-developer/answer/17262077)
+     six phone screenshots. Both tablet fields were empty. On 2026-12-31
+     Store listings showed the default listing ready to send for review.
+     Follow the [AI asset declaration guidance](https://support.google.com/googleplay/android-developer/answer/17262077)
      for each visual. Confirm how the icon and feature graphic were created
-     or edited before choosing labels. The captured form had no answer selected.
+     or edited and verify labels before submission. The overview omits them.
 5. **Privacy policy URL:** enter the hosted `PRIVACY.md` HTTPS URL.
 6. **App content declarations:**
    - **Ads:** No, the app contains no ads.

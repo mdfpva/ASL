@@ -49,8 +49,9 @@ ASL is a native Android app for choosing and running Linux distributions
   or sharing; verify the answer and saved status before review. The user
   reported answering No for government apps. Current: default en-US store
   listing. Tags remain unselected; verify category and public contacts.
-  Listing review opened without tablet images. The AI asset declaration
-  is unanswered; confirm icon and feature graphic provenance before saving.
+  Store listings shows the default listing ready to send for review on
+  2026-12-31. Verify AI asset labels before submission; the overview does
+  not show the selection. Check the dashboard for remaining setup tasks.
   Verify saved financial, advertising ID and health declarations on the
   dashboard. See `docs/PLAY.md` for suggested listing details.
   Account verification does not establish app approval. Keep the AAB on hold
