@@ -45,8 +45,10 @@ ASL is a native Android app for choosing and running Linux distributions
   questionnaire. The summary shows online content and PEGI 3; confirm the
   saved status in Console. Target audience step 1 shows 13–15, 16–17 and
   18+ selected (draft). Review the regional Families policy requirements
-  in `docs/PLAY.md` before submission. Next: App details, then the remaining
-  audience steps and Data safety.
+  in `docs/PLAY.md` before submission. Data safety showed No for collection
+  or sharing; verify the answer and saved status before review. The user
+  reported answering No for government apps. Current: financial features,
+  followed by health.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to

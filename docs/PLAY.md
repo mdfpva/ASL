@@ -332,7 +332,12 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
      requirements or a neutral age screen with appropriate safeguards is
      needed. Check the [age group guidance](https://support.google.com/googleplay/android-developer/answer/9285070)
      independently of the IARC rating. App details and final summary pending.
-   - **Government apps / financial features / health:** No for all.
+   - **Government apps:** The user reported answering No.
+   - **Financial features:** Select “My app doesn’t provide any financial
+     features”. ASL provides no financial services. Health declaration next.
+   - **Health:** No health features.
+   - **Data safety status:** The captured form showed No for collection or
+     sharing. Verify this answer and the saved status before submission.
    - **Data safety:** review the current questionnaire against actual data
      flows, including third-party mirrors, automatic package-index refresh,
      backups and user-directed traffic. Document any applicable exemptions.
