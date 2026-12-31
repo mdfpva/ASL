@@ -291,8 +291,10 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 
 1. **Create the app:** package `com.mdfpva.asl`, default language `en-US`,
    app name `ASL`, free app, category Tools/Utilities (choose the closest Play
-   category). Supply a monitored support email; the GitHub issue tracker
-   can be an additional support channel.
+   category). Store settings showed App with no category or public contacts
+   selected. Suggested support email: `mdfpva@outlook.com`; website:
+   `https://github.com/mdfpva/ASL`. Phone is optional. Choose up to five
+   relevant tags from the Console; the saved page only showed a partial list.
 2. **Enroll in Play App Signing:** register the release keystore as upload key
    and store fresh backups of the keystore and passwords.
 3. **Upload an internal testing release:** upload
@@ -334,8 +336,12 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
      independently of the IARC rating. App details and final summary pending.
    - **Government apps:** The user reported answering No.
    - **Financial features:** Select “My app doesn’t provide any financial
-     features”. ASL provides no financial services. Health declaration next.
+     features”. ASL provides no financial services.
+   - **Advertising ID:** No. The v0.6.3 Play bundle manifest and three DEX
+     files showed no AD_ID permission or AdvertisingIdClient references.
    - **Health:** No health features.
+   - **Save status:** Confirm financial features, advertising ID and health
+     on the dashboard. Store settings do not show completion of these forms.
    - **Data safety status:** The captured form showed No for collection or
      sharing. Verify this answer and the saved status before submission.
    - **Data safety:** review the current questionnaire against actual data

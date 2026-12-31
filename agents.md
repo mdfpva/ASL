@@ -47,8 +47,10 @@ ASL is a native Android app for choosing and running Linux distributions
   18+ selected (draft). Review the regional Families policy requirements
   in `docs/PLAY.md` before submission. Data safety showed No for collection
   or sharing; verify the answer and saved status before review. The user
-  reported answering No for government apps. Current: financial features,
-  followed by health.
+  reported answering No for government apps. Current: Store settings.
+  The captured page shows App, no category and blank public contacts.
+  Verify saved financial, advertising ID and health declarations on the
+  dashboard. See `docs/PLAY.md` for suggested listing details.
   Account verification does not establish app approval. Keep the AAB on hold
   pending clarification and explicit upload authorization.
 - Release v0.6.2: both flavors filter native libraries to
