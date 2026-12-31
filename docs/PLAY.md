@@ -310,10 +310,11 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
    - `featureGraphic.png`: 1024×500 RGB PNG banner (checked in);
    - `phoneScreenshots/1.png`, `2.png`, ...: at least 2 phone screenshots
      (PNG/JPEG, 16:9 or 9:16, 320–3840 px; see the store media review above);
-   - the captured en-US listing marks both 7-inch and 10-inch tablet
-     screenshot fields with asterisks. Check Console validation. If required,
-     capture ASL on the corresponding tablet configurations for
-     `sevenInchScreenshots/` and `tenInchScreenshots/`.
+   - the en-US listing reached review with the icon, feature graphic and
+     six phone screenshots. Both tablet fields were empty. Final save and
+     validation are unconfirmed. Follow the [AI asset declaration guidance](https://support.google.com/googleplay/android-developer/answer/17262077)
+     for each visual. Confirm how the icon and feature graphic were created
+     or edited before choosing labels. The captured form had no answer selected.
 5. **Privacy policy URL:** enter the hosted `PRIVACY.md` HTTPS URL.
 6. **App content declarations:**
    - **Ads:** No, the app contains no ads.
