@@ -388,8 +388,9 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
       Verify [territories](https://support.google.com/googleplay/android-developer/answer/7550024)
       against testers' Play account countries; the tab omits the exact list.
 - [ ] Google Groups selected in the latest tester form. [Create a group](https://support.google.com/groups/answer/2464926)
-      outside Play Console. The ASL Android Beta Testers draft is at privacy
-      step 2/3. Restrict member list visibility to owners, then enter the
+      outside Play Console. The ASL Android Beta Testers draft reached step
+      3/3 with public discovery and joining, member-only conversations and
+      posting, and an owner-only roster. After creation, enter the confirmed
       group email in Alpha → Testers, set feedback to `mdfpva@outlook.com`
       and save. Group members must also opt in to the test. Keep participant details
       out of Git. Share the opt-in link after the test is published.

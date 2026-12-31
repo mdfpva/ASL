@@ -44,8 +44,9 @@ ASL is a native Android app for choosing and running Linux distributions
   Step 4: the 2026-12-31 dashboard shows `com.mdfpva.asl`, no remaining
   setup checklist and closed testing unlocked. Alpha is inactive (1/4):
   country selection complete, exact territories unconfirmed. Google Groups
-  selected in the form. The ASL Android Beta Testers group wizard reached
-  privacy settings (step 2/3). Confirm creation before adding the group
+  selected in the form. The ASL Android Beta Testers wizard reached Add
+  members (3/3); the draft limits member list visibility to owners.
+  Confirm creation before adding the group
   address and feedback contact to Play Console. Keep
   addresses out of Git. The opt-in link is unavailable until publication.
   The en-US listing is ready to send for review. The dashboard does not
