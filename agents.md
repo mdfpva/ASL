@@ -527,10 +527,12 @@ until verified. A signed bundle alone does not establish Play eligibility.
   more external ELF code. AAB-bundled executables originate from Play, but
   external package downloads remain restricted. Asset packs are not intended
   for executable code. Do not upload the current build to any Play track.
-- [ ] Get an explicit product decision: standard-only; a Play build with all
-  guest executable code bundled and external package installs disabled; or a
-  genuinely qualifying sandboxed VM/interpreter redesign. Do not assume PRoot
-  qualifies and do not implement a major redesign without approval.
+- [ ] Preserve Standard's full PRoot feature direction. For Play, investigate
+  a real full-system VM (QEMU TCG is the current research candidate) so Linux
+  userspace, networking and package management can remain useful. This is not
+  policy-cleared: ask Play Support about the exact guest/host boundary and
+  prototype performance before implementation. See the architecture assessment
+  and gated plan in `docs/PLAY.md`. Do not assume PRoot qualifies.
 - [ ] Confirm `arm64-v8a` filtering in the final signed AAB and Play device
   catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
 - [ ] Verify the offline privacy dialog on device and publish the same revision

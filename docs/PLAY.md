@@ -102,15 +102,106 @@ The product decision is now one of:
 
 1. Keep ASL standard-only and stop preparing a Play release of the current
    PRoot/package-manager design.
-2. Design a Play-specific build where all required guest executable code is
-   delivered by the AAB and external package installation is removed/disabled;
-   this still needs a complete policy and technical review.
-3. Investigate a genuinely sandboxed VM/interpreter design with only indirect
-   access to Android APIs; do not assume merely calling PRoot a VM qualifies.
+2. Investigate a real full-system VM for Play. This is the only researched
+   direction that plausibly retains a general Linux userspace, guest networking
+   and package managers while keeping guest code behind a VM boundary. It is
+   not yet confirmed by Play Support and must not be treated as compliant.
 
 Do not make this architectural choice, upload a bundle, or submit for review
 without the user's decision and explicit authorization. Keep private case
 details out of Git.
+
+### Play-compatible Linux architecture assessment — 2027-01-01
+
+The user wants both editions: Standard should retain the most capable
+rootless/PRoot experience without Google Play constraints; Play should retain
+as much general Linux functionality as possible. Keep these as separate
+product targets. Do not weaken Standard to solve a Play policy issue.
+
+**Candidate A — current PRoot design: reject for Play.** The support response
+directly says the guest ELF files execute on the device CPU rather than inside
+an exempt VM/interpreter. Bundling the initial rootfs in an AAB would not
+resolve external `apt`/`apk` package downloads. Merely renaming or wrapping
+PRoot does not change this.
+
+**Candidate B — preloaded AAB rootfs with package/network restrictions:
+technically possible, but does not meet the user's product requirement.**
+Removing package installs and network can avoid the specific external-code
+path, but leaves a materially incomplete Linux product. Do not pursue it as
+the primary solution.
+
+**Candidate C — Android Virtualization Framework (AVF): not a general
+availability baseline.** Android's AVF can run VMs on compatible devices, but
+the official developer flow centers on Microdroid/pVM and requires platform
+virtualization support and VM permissions. Device support is not universal;
+ASL currently targets API 26, so AVF cannot be assumed across its install base.
+Microdroid is not itself a drop-in general-purpose Ubuntu/Debian/Alpine guest.
+AVF is worth a later device-specific prototype only if the product accepts a
+restricted device matrix and the app can obtain the required platform access.
+
+**Candidate D — full-system QEMU ARM64 using TCG: best research candidate, not
+approved or policy-cleared.** QEMU system emulation models a machine and boots
+a guest OS, unlike PRoot syscall translation. A guest kernel, userspace,
+package manager, and downloaded packages would execute in the guest machine;
+QEMU would expose only explicitly configured virtual devices and host bridges.
+This is the strongest candidate for retaining general Linux userspace and
+network/package management on ordinary Android devices without depending on
+AVF. It is still an inference that this satisfies Play's VM exception. Ask
+Play Support about this exact design before implementing or submitting it.
+
+Expected limitations even if this works:
+
+- TCG is software CPU emulation, not KVM acceleration. ARM64-on-ARM64 may
+  still incur substantial translation overhead; expect slower builds,
+  package operations and sustained workloads, plus higher battery use. Measure
+  on low-, mid- and high-tier devices rather than promising native speed.
+- A VM provides a guest Linux kernel, but not unrestricted access to the
+  Android host kernel, host devices, kernel modules, raw block devices, or
+  privileged Android APIs. “Everything Linux permits” can mean broad guest
+  userspace functionality, not host/root capabilities Android does not expose.
+- GUI, audio, USB, Bluetooth, camera, Android shared storage, suspend/resume,
+  networking and background execution require explicit virtual-device/bridge
+  support. Do not claim these work until prototyped. A headless shell and
+  user-mode networking are the smallest credible first milestone.
+- A bootable guest image and required emulator/native libraries must have a
+  redistribution path consistent with Play policy. AAB delivery can establish
+  initial code provenance, but must not be used to dodge the policy on later
+  code downloads. Get policy guidance on guest package downloads specifically.
+- QEMU, guest kernel, rootfs and every redistributed package have separate
+  licensing/notices/source obligations. Complete a component-by-component
+  license and provenance audit before bundling. Do not assume a distribution
+  archive is automatically redistributable.
+- Security work is substantial: treat the guest as hostile, restrict host
+  interfaces, validate disk/image handling, cap resource use, and test VM
+  lifecycle and update/recovery without risking user data.
+
+**Recommended gated plan (no implementation started):**
+
+1. Send Play Support a narrowly scoped follow-up describing full-system
+   QEMU/crosvm virtualization, a guest Linux kernel, external `apt`/`apk`
+   downloads executed only inside the guest, and the exact virtual devices/
+   Android bridges planned. Ask whether this meets the VM exception and what
+   isolation/Android-API boundary they expect. Preserve the written response.
+2. In parallel, do a non-product prototype on a controlled device: boot a
+   minimal ARM64 guest under QEMU TCG; verify shell, persistence, DNS, outbound
+   networking, and one package-manager transaction. Measure boot time, CPU,
+   RAM, storage, battery proxy (sustained power), and package speed. No changes
+   to Standard and no Play upload.
+3. If policy guidance and prototype results are favorable, design a dedicated
+   Play runtime behind an interface. Keep Standard's PRoot backend unchanged.
+   Then perform threat modeling, licensing review, compatibility matrix,
+   performance testing, 16 KB checks, and user-data migration design.
+4. Only after explicit user approval and successful gates, implement the Play
+   backend and request formal Play review. Support guidance is not approval;
+   the formal review remains authoritative.
+
+Official references:
+
+- [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
+- [Android Virtualization Framework overview](https://source.android.com/docs/core/virtualization)
+- [Write an AVF app](https://source.android.com/docs/core/virtualization/writeavfapp)
+- [QEMU system emulation](https://www.qemu.org/docs/master/system/introduction.html)
+- [QEMU networking](https://www.qemu.org/docs/master/system/devices/net.html)
 
 ### Original short draft (the submitted request was expanded)
 
