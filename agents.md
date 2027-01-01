@@ -45,9 +45,10 @@ ASL is a native Android app for choosing and running Linux distributions
   setup checklist and closed testing unlocked. Country selection complete,
   exact territories unconfirmed. On 2027-01-01 the user reported saving
   ASL Android Beta Testers and the feedback contact in Alpha. The last
-  exported form predates the save; verify settings before public recruitment.
-  The user confirmed posting the group welcome message on 2027-01-01.
-  LinkedIn recruitment draft ready; aim for 20 volunteers.
+  exported form predates the save; verify settings before rollout.
+  The user confirmed posting the group welcome message and LinkedIn
+  recruitment announcement on 2027-01-01. Aim for 20 volunteers. Track
+  group membership separately from Play opt-ins; the test has not started.
   Keep participant addresses out of Git. The opt-in link is unavailable
   until the test is published.
   The en-US listing is ready to send for review. The dashboard does not

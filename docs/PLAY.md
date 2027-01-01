@@ -395,7 +395,8 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] The public [tester group](https://groups.google.com/g/asl-android-testers)
       page returned the expected title. The user confirmed publishing the
       welcome message on 2027-01-01.
-- [ ] Verify the saved group and feedback address. Recruit 20 volunteers.
+- [x] LinkedIn recruitment announcement published on 2027-01-01 (user confirmed).
+- [ ] Verify the saved group and feedback address. Aim for 20 volunteers.
       Group members must also opt in to the test. Keep participant details
       out of Git. Share the opt-in link after the test is published.
       Keep the AAB on hold pending policy clarification and explicit authorization.
