@@ -16,8 +16,10 @@ ASL is a native Android app for choosing and running Linux distributions
   tests; debug builds and Play lint passed (0 errors, 36 warnings). Isolated
   archive lifecycle tests ran, and the user reported passing the manual
   4 KB-device checklist. The user confirmed Android file copy/paste, rename,
-  cut/paste and deletion of test folders work. See `docs/AUDIT-0.6.4.md` for
-  remaining checks.
+  cut/paste and deletion of test folders work. Google Play Support confirmed
+  the current PRoot/external Linux code model is not allowed as-is; see
+  `docs/PLAY.md` for the decision needed. See `docs/AUDIT-0.6.4.md` for
+  remaining technical checks.
   This does not authorize a version bump, push, signing or publication.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
@@ -520,10 +522,15 @@ date, test results and outstanding issues in `docs/PLAY.md`. Keep a check open
 until verified. A signed bundle alone does not establish Play eligibility.
 
 - [x] Submit the executable-code policy inquiry to Play support (user confirmed).
-- [ ] Resolve the Google Play executable-download policy for native rootfs
-  binaries and subsequent package installs. PRoot runs native code. Do not
-  assume the VM/interpreter exception applies. Preserve the rootless `standard`
-  flavor when addressing Play-specific requirements.
+- [x] Specialist guidance received: the current Play design is blocked because
+  PRoot directly executes external rootfs ELF files and apt/apk can download
+  more external ELF code. AAB-bundled executables originate from Play, but
+  external package downloads remain restricted. Asset packs are not intended
+  for executable code. Do not upload the current build to any Play track.
+- [ ] Get an explicit product decision: standard-only; a Play build with all
+  guest executable code bundled and external package installs disabled; or a
+  genuinely qualifying sandboxed VM/interpreter redesign. Do not assume PRoot
+  qualifies and do not implement a major redesign without approval.
 - [ ] Confirm `arm64-v8a` filtering in the final signed AAB and Play device
   catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
 - [ ] Verify the offline privacy dialog on device and publish the same revision

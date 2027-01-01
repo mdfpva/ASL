@@ -77,15 +77,40 @@ the expected ChromeOS x86_64 warning for the arm64-only build.
   device when testing rotation and background sessions. The two asset shims
   are for guest glibc/musl, not Android JNI. Verify guest tools after updates.
 
-## Step 2 — Policy clarification (submitted, awaiting response)
+## Step 2 — Policy clarification (response received; current design blocked)
 
-On 2026-12-31 the user confirmed submitting a request through Play Console
-Help. The quoted response time is two business days. The automated reply
-flagged external native downloads via both rootfs archives and package
-managers. The user requested specialist guidance, including whether Play
-delivery of the base filesystem would address the initial download.
-Keep private case details out of Git. A support response is guidance, not
-approval of a particular release. Continue app setup while awaiting a reply.
+The user shared the Play Support response on 2027-01-01. It says:
+
+- A PRoot guest rootfs containing native ELF executables is external
+  executable code. PRoot runs those binaries directly on the CPU, not inside
+  the policy's exempt VM/interpreter with only indirect access to Android APIs.
+  The current external-rootfs download flow therefore does not qualify.
+- User-initiated `apt`/Alpine `apk` installation of native ELF code from
+  external repositories is also restricted.
+- Bundling executable components directly in the AAB means that initial code
+  originates from Play. That does **not** make subsequent downloads from
+  external Linux package repositories acceptable. Play Asset Delivery asset
+  packs are not intended for executable code.
+- This was policy guidance, not a pre-compliance approval. Formal review may
+  take up to seven days and can request further changes.
+
+**Do not upload the current Play build to internal or closed testing.** Those
+tracks still distribute it through Play and are not a workaround for the
+identified issue. Keep the standard GitHub/F-Droid flavor separate.
+
+The product decision is now one of:
+
+1. Keep ASL standard-only and stop preparing a Play release of the current
+   PRoot/package-manager design.
+2. Design a Play-specific build where all required guest executable code is
+   delivered by the AAB and external package installation is removed/disabled;
+   this still needs a complete policy and technical review.
+3. Investigate a genuinely sandboxed VM/interpreter design with only indirect
+   access to Android APIs; do not assume merely calling PRoot a VM qualifies.
+
+Do not make this architectural choice, upload a bundle, or submit for review
+without the user's decision and explicit authorization. Keep private case
+details out of Git.
 
 ### Original short draft (the submitted request was expanded)
 
@@ -363,11 +388,11 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
      `standard` APK/AAB to Play; it requests `MANAGE_EXTERNAL_STORAGE` and
      `REQUEST_INSTALL_PACKAGES`.
 7. **Policy blocker:** [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
-   prohibits downloading executable code outside Play, with a specific VM or
-   interpreter exception. ASL downloads native Linux executables and libraries
-   and runs them through PRoot. Private storage and checksum verification do
-   not establish an exception. Seek clarification from Play before distribution
-   or redesign the Play delivery model, including downstream package installs.
+   guidance received from Play Support confirms that the current PRoot flow
+   (external rootfs ELF files and external apt/apk packages) is not eligible.
+   Private storage and checksum verification do not establish an exception.
+   Choose a Play architecture or retain standard-only distribution before
+   considering submission.
 8. **Release rollout:** after internal testing passes, promote the exact tested
    bundle to closed/open testing or production only when the user explicitly
    asks. For a [personal account created after November 13, 2023](https://support.google.com/googleplay/android-developer/answer/14151465),
@@ -424,12 +449,15 @@ code policy request is unresolved.
 - [ ] Verify the saved group and feedback address. Aim for 20 volunteers.
       Group members must also opt in to the test. Keep participant details
       out of Git. Share the opt-in link after the test is published.
-      Keep the AAB on hold pending policy clarification and explicit authorization.
+      Keep the AAB on hold pending the architecture decision and explicit
+      authorization.
 - [ ] Dashboard: zero testers opted in. After release, at least 12 testers
       must remain opted in for 14 consecutive days before applying for
       production access. Record feedback and resulting changes.
 - [x] `play` flavor omits all-files access and APK installation permissions.
-- [ ] Resolve executable delivery policy and confirm the signed bundle's ABI splits.
+- [ ] Choose a Play architecture that addresses the support response, then
+      recheck policy and confirm signed-bundle ABI splits. Current PRoot plus
+      external rootfs/package downloads is blocked by the guidance received.
 - [ ] Confirm signing acceptance and test on 4 KB and 16 KB devices.
 - [x] ASL's native runtime and shims are built from checked-in source.
 - [x] Signed AAB build path and release-workflow artifact.

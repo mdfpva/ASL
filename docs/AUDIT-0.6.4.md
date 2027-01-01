@@ -3,9 +3,10 @@
 Status: host verification passed on 2027-01-01; Android device verification
 was reported successful by the user on a device reporting 4 KB pages.
 Static 16 KB alignment checks passed for both debug APKs; runtime verification
-on 16 KB hardware remains open. Do not bump the version, publish, or push
-without separate user authorization. The Google Play executable-code support
-response is a separate open blocker; this audit does not resolve it.
+on 16 KB hardware remains unavailable. Google Play Support guidance has now
+confirmed that the current PRoot plus external rootfs/package-download design
+is blocked. Do not bump the version, publish, or push without separate user
+authorization.
 
 ## Scope and reproducibility
 
