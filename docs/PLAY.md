@@ -139,15 +139,53 @@ Microdroid is not itself a drop-in general-purpose Ubuntu/Debian/Alpine guest.
 AVF is worth a later device-specific prototype only if the product accepts a
 restricted device matrix and the app can obtain the required platform access.
 
-**Candidate D — full-system QEMU ARM64 using TCG: best research candidate, not
-approved or policy-cleared.** QEMU system emulation models a machine and boots
-a guest OS, unlike PRoot syscall translation. A guest kernel, userspace,
-package manager, and downloaded packages would execute in the guest machine;
-QEMU would expose only explicitly configured virtual devices and host bridges.
-This is the strongest candidate for retaining general Linux userspace and
-network/package management on ordinary Android devices without depending on
-AVF. It is still an inference that this satisfies Play's VM exception. Ask
-Play Support about this exact design before implementing or submitting it.
+**Candidate D — full-system QEMU ARM64 using TCG: technically demonstrated,
+but poor performance on the tested phone and not policy-cleared.** QEMU system
+emulation boots a separate Linux kernel, unlike PRoot syscall translation. A
+guest kernel, userspace, package manager, and downloaded packages ran inside
+the guest in the local prototype. This is technically the strongest local-VM
+candidate so far, but its performance and Play eligibility remain unresolved.
+
+### Termux prototype result — 2027-01-01
+
+The user ran a non-product prototype on Xiaomi model `2201116SG`, Android 13
+(API 33), `arm64-v8a`, 4 KB pages:
+
+- QEMU 11.1.4 from the configured Termux repository. TCG was available;
+  `/dev/kvm` did not exist. QEMU listed `nitro`, but that accelerator is for
+  AWS Nitro Enclaves, not general Linux guests on Android.
+- Booted the official Alpine Virtual 3.25.1 AArch64 ISO under a full-system
+  `virt` machine. SHA-256 verified as
+  `cf1d3e11b10a910f56c09f5c72209f895ad568cc1bf05518958c3d1675bd4ebd`.
+- Created a separate 4 GiB sparse QCOW2 disk in the Termux prototype directory,
+  installed Alpine to the guest disk, and booted it without the ISO. The guest
+  filesystem, Bash package and a marker file survived a clean reboot.
+- QEMU user-mode networking provided DHCP, a default route and DNS. The guest
+  fetched Alpine indexes over HTTPS and fetched/installed Bash 5.3.9-r2 from
+  the official Alpine repository; Bash ran and reported `aarch64`.
+- Performance warning: host Bash 5.3.20 completed 1,000,000 arithmetic-loop
+  iterations in 7.57 s. Guest Bash 5.3.9 completed 10,000 in 3.84 s under
+  QEMU/TCG. This is a rough single-sample comparison (different Bash patch
+  releases); linear normalization suggests about 51x slower in the guest.
+  The guest's 1,000,000-iteration trial was interrupted as too slow. Do not
+  treat this as a comprehensive benchmark, but it is a strong adverse signal
+  for interactive use on this device.
+- AVF checks from Termux returned blank for
+  `ro.boot.hypervisor.vm.supported` and
+  `ro.boot.hypervisor.protected_vm.supported`; `pm list features` listed no
+  virtualization feature. This phone does not expose AVF support to this test.
+  Separately, AOSP documents AVF Java APIs as API 34+ `@SystemApi` requiring
+  the restricted `MANAGE_VIRTUAL_MACHINE` permission, not available to ordinary
+  third-party apps.
+- One earlier forced QEMU termination left the guest filesystem dirty; Alpine
+  repaired it automatically on boot. Subsequent runs used guest `poweroff`.
+  No ASL installation or existing user distro was modified.
+
+**Assessment:** do not pursue TCG on this device as a production-quality local
+Linux runtime without a substantially faster, supported hardware-VM path. The
+test does not establish performance on other devices or Play policy
+eligibility. In particular, it does not prove that the QEMU guest/package
+download model qualifies for the policy exception.
 
 Expected limitations even if this works:
 
@@ -175,31 +213,33 @@ Expected limitations even if this works:
   interfaces, validate disk/image handling, cap resource use, and test VM
   lifecycle and update/recovery without risking user data.
 
-**Recommended gated plan (no implementation started):**
+**Recommended gated plan (no Play product implementation started):**
 
-1. Send Play Support a narrowly scoped follow-up describing full-system
-   QEMU/crosvm virtualization, a guest Linux kernel, external `apt`/`apk`
-   downloads executed only inside the guest, and the exact virtual devices/
-   Android bridges planned. Ask whether this meets the VM exception and what
-   isolation/Android-API boundary they expect. Preserve the written response.
-2. In parallel, do a non-product prototype on a controlled device: boot a
-   minimal ARM64 guest under QEMU TCG; verify shell, persistence, DNS, outbound
-   networking, and one package-manager transaction. Measure boot time, CPU,
-   RAM, storage, battery proxy (sustained power), and package speed. No changes
-   to Standard and no Play upload.
-3. If policy guidance and prototype results are favorable, design a dedicated
-   Play runtime behind an interface. Keep Standard's PRoot backend unchanged.
-   Then perform threat modeling, licensing review, compatibility matrix,
-   performance testing, 16 KB checks, and user-data migration design.
-4. Only after explicit user approval and successful gates, implement the Play
-   backend and request formal Play review. Support guidance is not approval;
-   the formal review remains authoritative.
+1. The user sent Play Support a follow-up describing full-system QEMU/crosvm,
+   guest Linux, and external guest package downloads. Await the written answer;
+   support guidance is not approval.
+2. The local Termux prototype established guest boot, persistence, HTTPS,
+   package installation and execution, but its first TCG performance sample
+   was roughly 51x slower than the host for a Bash arithmetic loop. AVF was not
+   exposed on the tested Android 13 phone. Do not continue long benchmark loops
+   on this device.
+3. Keep Standard's PRoot backend unchanged. Reassess a local Play VM only if
+   policy guidance is favorable and an eligible, performant hardware-VM path
+   is available to ordinary Play-installed apps across an explicitly chosen
+   device matrix. Otherwise consider a distinct remote SSH/client product
+   (Linux runs on a user-controlled server, not locally) or keep ASL
+   Standard-only; these are product changes, not implementation details.
+4. Only after explicit user approval and successful policy, performance,
+   security, licensing and compatibility gates, implement a Play backend and
+   request formal Play review. Support guidance is not approval; formal review
+   remains authoritative.
 
 Official references:
 
 - [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/16559646)
 - [Android Virtualization Framework overview](https://source.android.com/docs/core/virtualization)
 - [Write an AVF app](https://source.android.com/docs/core/virtualization/writeavfapp)
+- [AVF Java API restrictions and availability](https://android.googlesource.com/platform/packages/modules/Virtualization/+/refs/heads/main/libs/framework-virtualization/README.md)
 - [QEMU system emulation](https://www.qemu.org/docs/master/system/introduction.html)
 - [QEMU networking](https://www.qemu.org/docs/master/system/devices/net.html)
 

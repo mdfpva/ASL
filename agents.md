@@ -527,12 +527,14 @@ until verified. A signed bundle alone does not establish Play eligibility.
   more external ELF code. AAB-bundled executables originate from Play, but
   external package downloads remain restricted. Asset packs are not intended
   for executable code. Do not upload the current build to any Play track.
-- [ ] Preserve Standard's full PRoot feature direction. For Play, investigate
-  a real full-system VM (QEMU TCG is the current research candidate) so Linux
-  userspace, networking and package management can remain useful. This is not
-  policy-cleared: ask Play Support about the exact guest/host boundary and
-  prototype performance before implementation. See the architecture assessment
-  and gated plan in `docs/PLAY.md`. Do not assume PRoot qualifies.
+- [ ] Preserve Standard's full PRoot feature direction. The QEMU TCG prototype
+  booted an Alpine guest, used HTTPS and installed/executed an external guest
+  package persistently, but the first Bash benchmark was roughly 51x slower
+  than host (single rough sample). No `/dev/kvm` or AVF feature was exposed on
+  the tested Android 13 Xiaomi. Do not pursue local TCG as production-ready on
+  this device; await Play's written policy response and assess hardware VM
+  availability/performance before any Play implementation. A remote SSH client
+  would be a different product. See `docs/PLAY.md`.
 - [ ] Confirm `arm64-v8a` filtering in the final signed AAB and Play device
   catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
 - [ ] Verify the offline privacy dialog on device and publish the same revision
