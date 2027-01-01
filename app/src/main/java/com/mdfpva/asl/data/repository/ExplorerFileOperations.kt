@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.mdfpva.asl.core.rootfs.deleteTree
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,15 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
+
+// A failed listing must abort a cut before its source is removed.
+internal fun transferChildren(directory: File): Array<File> {
+    val children = directory.listFiles() ?: throw IOException("Cannot read the source folder.")
+    if (children.any { Files.isSymbolicLink(it.toPath()) }) {
+        throw IOException("Copying symbolic links is not supported.")
+    }
+    return children
+}
 
 enum class ExplorerStorage { ANDROID, DISTRO }
 
@@ -73,6 +83,9 @@ class ExplorerFileOperations(
     }
 
     private fun copyNode(source: ExplorerFileRef, destinationParent: ExplorerFileRef, name: String) {
+        if (name.isBlank() || name == "." || name == ".." || '/' in name || '\u0000' in name) {
+            throw IOException("Cannot copy an item with an invalid file name.")
+        }
         if (exists(destinationParent, name)) {
             throw IOException("“$name” already exists here; nothing was overwritten.")
         }
@@ -106,12 +119,11 @@ class ExplorerFileOperations(
     }
 
     private fun children(ref: ExplorerFileRef): List<ExplorerFileRef> = when (ref.storage) {
-        ExplorerStorage.DISTRO -> safeDistroFile(ref).listFiles().orEmpty().map { child ->
-            if (Files.isSymbolicLink(child.toPath())) throw IOException("Copying symbolic links is not supported.")
+        ExplorerStorage.DISTRO -> transferChildren(safeDistroFile(ref)).map { child ->
             ref.copy(relativePath = join(ref.relativePath, child.name))
         }
         ExplorerStorage.ANDROID -> if (isSharedFileUri(ref.uri)) {
-            checkedSharedFile(ref.uri).listFiles().orEmpty().map { ref.copy(uri = sharedUri(it)) }
+            transferChildren(checkedSharedFile(ref.uri)).map { ref.copy(uri = sharedUri(it)) }
         } else {
             safChildUris(ref.uri).map { ref.copy(uri = it) }
         }
@@ -232,14 +244,19 @@ class ExplorerFileOperations(
         when (ref.storage) {
             ExplorerStorage.DISTRO -> {
                 val file = safeDistroFile(ref)
-                if (!file.deleteRecursively()) throw IOException("Copied the item, but could not remove the original.")
+                if (ref.relativePath.split('/').all { it.isEmpty() || it == "." }) {
+                    throw IOException("The root filesystem cannot be deleted.")
+                }
+                deleteTree(file.toPath())
             }
             ExplorerStorage.ANDROID -> {
-                val deleted = if (isSharedFileUri(ref.uri)) {
-                    val file = checkedSharedFile(ref.uri)
-                    !phoneStorage.isRoot(file) && file.deleteRecursively()
-                } else document(ref.uri).delete()
-                if (!deleted) throw IOException("Copied the item, but could not remove the original.")
+                if (isSharedFileUri(ref.uri)) {
+                    val file = phoneStorage.deletionFile(ref.uri)
+                    if (phoneStorage.isRoot(file)) throw IOException("Cannot delete the storage root.")
+                    deleteTree(file.toPath())
+                } else if (!document(ref.uri).delete()) {
+                    throw IOException("Copied the item, but could not remove the original.")
+                }
             }
         }
     }
@@ -299,7 +316,11 @@ class ExplorerFileOperations(
 
     private fun safeDistroFile(ref: ExplorerFileRef): File {
         val distro = DistroCatalog.byId(ref.distroId) ?: throw IOException("Unknown Linux distribution.")
-        val root = distros.rootfsDir(distro).canonicalFile
+        val directory = distros.rootfsDir(distro)
+        if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            throw IOException("The distribution root filesystem is unavailable.")
+        }
+        val root = directory.canonicalFile
         if (ref.relativePath.startsWith('/') || ref.relativePath.split('/').any { it == ".." }) {
             throw IOException("Invalid Linux path.")
         }

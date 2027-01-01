@@ -5,9 +5,26 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.FileVisitResult
 import java.nio.file.attribute.BasicFileAttributes
+
+/** Delete links themselves, including dangling links. Never walk into their targets. */
+internal fun deleteTree(target: Path) {
+    Files.walkFileTree(target, object : SimpleFileVisitor<Path>() {
+        override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+            Files.delete(file)
+            return FileVisitResult.CONTINUE
+        }
+
+        override fun postVisitDirectory(dir: Path, error: IOException?): FileVisitResult {
+            if (error != null) throw error
+            Files.delete(dir)
+            return FileVisitResult.CONTINUE
+        }
+    })
+}
 
 enum class RootfsEntryType {
     DIRECTORY,
@@ -110,27 +127,7 @@ class RootfsFileBrowser(
         if (target == root || !Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("The item no longer exists.")
         }
-        Files.walkFileTree(
-            target,
-            object : SimpleFileVisitor<java.nio.file.Path>() {
-                override fun visitFile(
-                    file: java.nio.file.Path,
-                    attrs: BasicFileAttributes,
-                ): FileVisitResult {
-                    Files.delete(file)
-                    return FileVisitResult.CONTINUE
-                }
-
-                override fun postVisitDirectory(
-                    directory: java.nio.file.Path,
-                    error: IOException?,
-                ): FileVisitResult {
-                    if (error != null) throw error
-                    Files.delete(directory)
-                    return FileVisitResult.CONTINUE
-                }
-            },
-        )
+        deleteTree(target)
     }
 
     private fun validateName(name: String) {

@@ -15,6 +15,9 @@ import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /**
  * Extracts an Alpine/Ubuntu/Debian `.tar.gz` or `.tar.xz` rootfs into an app
@@ -22,7 +25,7 @@ import java.nio.file.Files
  *
  * - Validates all paths (no `..`, absolute paths, or writes through extracted
  *   symlinks).
- * - Recreates symlinks with `Os.symlink` (preserves absolute links such as
+ * - Recreates symlinks (preserves absolute links such as
  *   `/bin/sh -> /bin/busybox`, which resolve inside the rootfs).
  * - Preserves POSIX permissions (including executable bits for BusyBox).
  * - Emits progress (0..1) based on compressed bytes read.
@@ -46,11 +49,8 @@ class RootfsExtractor(
 ) {
 
     fun extract(archive: File, targetDir: File): Flow<Float?> = flow {
-        if (targetDir.exists() && !targetDir.deleteRecursively()) {
-            throw IOException("Could not clean ${targetDir.absolutePath}")
-        }
-        if (!targetDir.mkdirs() && !targetDir.isDirectory) {
-            throw IOException("Could not create ${targetDir.absolutePath}")
+        if (!targetDir.mkdirs()) {
+            throw IOException("Extraction requires a new directory: ${targetDir.absolutePath}")
         }
         val root = targetDir.canonicalFile
         val archiveLength = archive.length().coerceAtLeast(1L)
@@ -93,7 +93,7 @@ class RootfsExtractor(
      * (with an explicit directory entry for it). Returns that directory's name,
      * or null if the rootfs is already at the archive root.
      */
-    private fun detectSingleRootDir(archive: File): String? {
+    private suspend fun detectSingleRootDir(archive: File): String? {
         var common: String? = null
         var found = false
         var hasTopDirEntry = false
@@ -101,6 +101,7 @@ class RootfsExtractor(
         RootfsCompression.open(archive).use { decompressed ->
             TarArchiveInputStream(decompressed).use { tar ->
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val entry = tar.nextEntry ?: break
                     val name = RootfsPaths.sanitizeEntryName(entry.name) ?: continue
                     val first = name.substringBefore('/')
@@ -122,15 +123,15 @@ class RootfsExtractor(
      * Creates the minimum structure expected by PRoot and configures DNS/hosts.
      * Call this after [extract] completes successfully.
      */
-    fun prepareRootfs(rootfsDir: File) {
+    fun prepareRootfs(rootfsDir: File, freshInstall: Boolean = false) {
+        if (!Files.isDirectory(rootfsDir.toPath(), NOFOLLOW_LINKS)) {
+            throw IOException("The distribution root filesystem is unavailable.")
+        }
         chmod(rootfsDir, 0b111_101_101)
         listOf("root", "tmp", "dev", "dev/shm", "proc", "sys", "mnt/android_storage", "etc")
             .forEach { relative ->
                 val dir = File(rootfsDir, relative)
-                if (!dir.exists() || !dir.isDirectory) {
-                    deleteIfExistsOrEmpty(dir)
-                    dir.mkdirs()
-                }
+                ensureSafeParentDirs(rootfsDir, "$relative/.")
                 chmod(dir, 0b111_101_101)
             }
         // /tmp writable by everyone (sticky, as on a typical Linux system).
@@ -145,14 +146,14 @@ class RootfsExtractor(
             }
         }
         // Public DNS for the MVP (Android does not expose /etc/resolv.conf to the app).
-        writeConfigFile(
-            File(rootfsDir, "etc/resolv.conf"),
-            "nameserver 1.1.1.1\nnameserver 8.8.8.8\n",
-        )
-        writeConfigFile(
-            File(rootfsDir, "etc/hosts"),
-            "127.0.0.1 localhost\n::1 localhost\n",
-        )
+        fun defaultConfig(name: String, text: String) {
+            val file = File(rootfsDir, "etc/$name")
+            if (freshInstall || Files.notExists(file.toPath(), NOFOLLOW_LINKS)) {
+                writeConfigFile(file, text)
+            }
+        }
+        defaultConfig("resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        defaultConfig("hosts", "127.0.0.1 localhost\n::1 localhost\n")
         installGlibcCompat(rootfsDir)
         installAlpineCompat(rootfsDir)
     }
@@ -163,6 +164,7 @@ class RootfsExtractor(
      * when starting an already-installed distro and must not overwrite edits.
      */
     fun configureSshdDefaults(rootfsDir: File) {
+        ensureSafeParentDirs(rootfsDir, "etc/ssh/sshd_config")
         writeConfigFile(
             File(rootfsDir, "etc/ssh/sshd_config"),
             SSHD_CONFIG,
@@ -177,23 +179,19 @@ class RootfsExtractor(
     private fun installGlibcCompat(rootfsDir: File) {
         if (!isGlibcRootfs(rootfsDir)) return
         val bytes = compatLibrary?.invoke() ?: return
-        val libDir = File(rootfsDir, "usr/local/lib")
-        if (!libDir.exists()) {
-            File(rootfsDir, "usr/local").mkdirs()
-            libDir.mkdirs()
+        val relative = "usr/local/lib/liblinkfix.so"
+        ensureSafeParentDirs(rootfsDir, relative)
+        writeManagedFile(File(rootfsDir, relative), bytes, 0b111_101_101)
+        val preload = File(rootfsDir, "etc/ld.so.preload")
+        val existing = when {
+            Files.notExists(preload.toPath(), NOFOLLOW_LINKS) -> ""
+            !Files.isRegularFile(preload.toPath(), NOFOLLOW_LINKS) || preload.length() > 64 * 1024 ->
+                throw IOException("Cannot safely update /etc/ld.so.preload. Check its type and size.")
+            else -> preload.readText()
         }
-        chmod(File(rootfsDir, "usr/local"), 0b111_101_101)
-        chmod(libDir, 0b111_101_101)
-        val library = File(libDir, "liblinkfix.so")
-        if (Files.isSymbolicLink(library.toPath()) || library.isDirectory) {
-            deleteIfExistsOrEmpty(library)
+        if (existing.lineSequence().none { "/$relative" in it.substringBefore('#').split(' ', ':', '\t') }) {
+            writeConfigFile(preload, "/$relative\n$existing")
         }
-        library.writeBytes(bytes)
-        chmod(library, 0b111_101_101)
-        writeConfigFile(
-            File(rootfsDir, "etc/ld.so.preload"),
-            "/usr/local/lib/liblinkfix.so\n",
-        )
     }
 
     private fun isGlibcRootfs(rootfsDir: File): Boolean {
@@ -220,10 +218,10 @@ class RootfsExtractor(
         if (!isAlpineRootfs(rootfsDir)) return
         val bytes = apkCompatLibrary?.invoke() ?: return
         val library = File(rootfsDir, APK_COMPAT_LIBRARY_PATH)
-        ensureCompatParentDirs(rootfsDir, APK_COMPAT_LIBRARY_PATH)
+        ensureSafeParentDirs(rootfsDir, APK_COMPAT_LIBRARY_PATH)
         writeManagedFile(library, bytes, 0b111_101_101)
         val wrapper = File(rootfsDir, APK_WRAPPER_PATH)
-        ensureCompatParentDirs(rootfsDir, APK_WRAPPER_PATH)
+        ensureSafeParentDirs(rootfsDir, APK_WRAPPER_PATH)
         writeManagedFile(wrapper, APK_WRAPPER_SCRIPT.toByteArray(), 0b111_101_101)
     }
 
@@ -240,33 +238,27 @@ class RootfsExtractor(
         }
     }
 
-    private fun ensureCompatParentDirs(rootfsDir: File, relativePath: String) {
-        val parts = relativePath.split('/')
-        var current = rootfsDir
-        for (index in 0 until parts.size - 1) {
-            current = File(current, parts[index])
-            val path = current.toPath()
-            if (Files.isSymbolicLink(path) || !current.exists() || !current.isDirectory) {
-                deleteIfExistsOrEmpty(current)
-                current.mkdirs()
-            }
-            chmod(current, 0b111_101_101)
-        }
-    }
-
     private fun writeManagedFile(file: File, bytes: ByteArray, mode: Int) {
-        file.parentFile?.mkdirs()
         val path = file.toPath()
-        if (Files.isSymbolicLink(path) || file.isDirectory) {
-            deleteIfExistsOrEmpty(file)
+        if (Files.isRegularFile(path, NOFOLLOW_LINKS) && file.length() == bytes.size.toLong() &&
+            file.readBytes().contentEquals(bytes)
+        ) {
+            chmod(file, mode)
+            return
         }
+        // Never truncate an active preload library or write through a link.
+        val temp = File.createTempFile(".asl-", ".tmp", file.parentFile)
         try {
-            file.writeBytes(bytes)
-        } catch (_: IOException) {
-            file.delete()
-            file.writeBytes(bytes)
+            temp.writeBytes(bytes)
+            chmod(temp, mode)
+            try {
+                Files.move(temp.toPath(), path, ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), path, REPLACE_EXISTING)
+            }
+        } finally {
+            temp.delete()
         }
-        chmod(file, mode)
     }
 
     /**
@@ -275,31 +267,7 @@ class RootfsExtractor(
      * following an absolute path outside the rootfs on the host system.
      */
     private fun writeConfigFile(file: File, content: String) {
-        file.parentFile?.mkdirs()
-        val path = file.toPath()
-        if (Files.isSymbolicLink(path) || file.isDirectory) {
-            deleteIfExistsOrEmpty(file)
-        } else if (file.exists() && file.canWrite()) {
-            file.writeText(content)
-            return
-        }
-        try {
-            file.writeText(content)
-        } catch (_: IOException) {
-            // Dangling symlink or unusual permissions: remove and recreate.
-            file.delete()
-            file.writeText(content)
-        }
-        chmod(file, 0b110_100_100)
-    }
-
-    private fun deleteIfExistsOrEmpty(file: File) {
-        val path = file.toPath()
-        if (Files.isSymbolicLink(path) || file.isFile) {
-            file.delete()
-        } else if (file.isDirectory && file.list()?.isEmpty() == true) {
-            file.delete()
-        }
+        writeManagedFile(file, content.toByteArray(), 0b110_100_100)
     }
 
     private fun extractEntry(
@@ -317,7 +285,10 @@ class RootfsExtractor(
 
         when {
             entry.isDirectory -> {
-                if (dest.exists() && !dest.isDirectory) dest.delete()
+                if (Files.isSymbolicLink(dest.toPath())) throw IOException("Directory conflicts with a link: $relative")
+                if (dest.exists() && !dest.isDirectory && !dest.delete()) {
+                    throw IOException("Could not replace file with directory: ${dest.absolutePath}")
+                }
                 if (!dest.exists() && !dest.mkdirs()) {
                     throw IOException("Could not create directory ${dest.absolutePath}")
                 }
@@ -329,7 +300,7 @@ class RootfsExtractor(
                 if (linkTarget.isNullOrEmpty()) return
                 deleteIfExists(dest)
                 dest.parentFile?.mkdirs()
-                Os.symlink(linkTarget, dest.absolutePath)
+                Files.createSymbolicLink(dest.toPath(), File(linkTarget).toPath())
             }
 
             entry.isLink -> {
@@ -340,7 +311,8 @@ class RootfsExtractor(
                     rawTarget
                 }
                 val existing = File(root, targetRelative)
-                if (existing.exists()) {
+                ensureSafeParentDirs(root, targetRelative)
+                if (Files.exists(existing.toPath(), NOFOLLOW_LINKS)) {
                     deleteIfExists(dest)
                     dest.parentFile?.mkdirs()
                     try {
@@ -393,8 +365,7 @@ class RootfsExtractor(
         val existingPath = existing.toPath()
         when {
             Files.isSymbolicLink(existingPath) -> {
-                val target = Os.readlink(existing.absolutePath)
-                Os.symlink(target, dest.absolutePath)
+                Files.createSymbolicLink(dest.toPath(), Files.readSymbolicLink(existingPath))
             }
 
             existing.isFile -> {

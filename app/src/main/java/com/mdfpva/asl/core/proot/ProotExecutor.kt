@@ -5,11 +5,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
+import java.io.InputStream
 
 /**
  * `ProcessBuilder` wrapper for non-interactive PRoot commands (checks, scripts,
@@ -31,7 +32,6 @@ class ProotExecutor(
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): Result<CommandResult> = withContext(Dispatchers.IO) {
         val args = commandBuilder.buildCommand(rootfsDir, shellCommand)
-        Log.d(TAG, "PRoot cmd: ${args.joinToString(" ")}")
 
         val process: Process
         try {
@@ -48,28 +48,10 @@ class ProotExecutor(
         }
 
         try {
-            coroutineScope {
-                val stdout = async {
-                    process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                }
-                val stderr = async {
-                    process.errorStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                }
-                val exitCode = withTimeoutOrNull(timeoutMs) { process.waitFor() }
-                if (exitCode == null) {
-                    process.destroyForcibly()
-                    Log.e(TAG, "PRoot timed out after ${timeoutMs}ms: $shellCommand")
-                    Result.failure(IOException("Command timed out after ${timeoutMs}ms."))
-                } else {
-                    Result.success(CommandResult(exitCode, stdout.await(), stderr.await()))
-                }
-            }
+            Result.success(collectCommand(process, timeoutMs))
         } catch (e: CancellationException) {
-            process.destroyForcibly()
-            process.waitFor(1, TimeUnit.SECONDS)
             throw e
         } catch (e: Exception) {
-            process.destroyForcibly()
             Result.failure(e)
         }
     }
@@ -79,3 +61,31 @@ class ProotExecutor(
         const val DEFAULT_TIMEOUT_MS = 30_000L
     }
 }
+
+/** Drain both pipes even after reaching the diagnostic limit, so the child can exit. */
+internal fun InputStream.commandOutput(): String = bufferedReader().use { reader ->
+    val buffer = CharArray(8192)
+    val output = StringBuilder()
+    while (true) {
+        val count = reader.read(buffer)
+        if (count < 0) break
+        output.append(buffer, 0, minOf(count, 64 * 1024 - output.length))
+    }
+    output.toString()
+}
+
+internal suspend fun collectCommand(process: Process, timeoutMs: Long): ProotExecutor.CommandResult =
+    coroutineScope {
+        try {
+            process.outputStream.close()
+            val stdout = async(Dispatchers.IO) { process.inputStream.commandOutput() }
+            val stderr = async(Dispatchers.IO) { process.errorStream.commandOutput() }
+            val code = withTimeoutOrNull(timeoutMs) {
+                runInterruptible(Dispatchers.IO) { process.waitFor() }
+            } ?: throw IOException("Command timed out after ${timeoutMs}ms.")
+            ProotExecutor.CommandResult(code, stdout.await(), stderr.await())
+        } finally {
+            // Stop the child before coroutineScope waits for blocked pipe readers.
+            if (process.isAlive) process.destroyForcibly()
+        }
+    }

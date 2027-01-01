@@ -35,6 +35,69 @@ class RootfsExtractorTest {
     }
 
     @Test
+    fun `preparation preserves custom networking and preload entries across restarts`() {
+        val root = tempDir("asl-preparation")
+        val libc = File(root, "usr/lib/aarch64-linux-gnu/libc.so.6")
+        libc.parentFile!!.mkdirs()
+        libc.writeText("fake libc")
+        val extractor = RootfsExtractor(compatLibrary = { byteArrayOf(1) })
+        extractor.prepareRootfs(root, freshInstall = true)
+        File(root, "etc/hosts").writeText("127.0.0.1 custom")
+        File(root, "etc/resolv.conf").writeText("nameserver 127.0.0.1")
+        File(root, "etc/ld.so.preload").writeText("/custom.so\n")
+        repeat(2) { extractor.prepareRootfs(root) }
+        assertEquals("127.0.0.1 custom", File(root, "etc/hosts").readText())
+        assertEquals("nameserver 127.0.0.1", File(root, "etc/resolv.conf").readText())
+        assertEquals("/usr/local/lib/liblinkfix.so\n/custom.so\n", File(root, "etc/ld.so.preload").readText())
+    }
+
+    @Test
+    fun `preparation refuses linked configuration directories`() {
+        val root = tempDir("asl-link")
+        val outside = tempDir("asl-outside")
+        Files.createSymbolicLink(File(root, "etc").toPath(), outside.toPath())
+        assertTrue(runCatching { RootfsExtractor().prepareRootfs(root) }.isFailure)
+        assertTrue(outside.list()!!.isEmpty())
+    }
+
+    @Test
+    fun `fresh configuration replaces symlink itself without modifying its target`() {
+        val root = tempDir("asl-config-link")
+        val outside = File(tempDir("asl-config-target"), "hosts").apply { writeText("keep") }
+        File(root, "etc").mkdirs()
+        Files.createSymbolicLink(File(root, "etc/hosts").toPath(), outside.toPath())
+        RootfsExtractor().prepareRootfs(root, freshInstall = true)
+        assertTrue(Files.isRegularFile(File(root, "etc/hosts").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+        assertEquals("keep", outside.readText())
+    }
+
+    @Test
+    fun `extraction refuses existing directories without clearing files`() {
+        val root = tempDir("asl-existing")
+        val notes = File(root, "notes").apply { writeText("keep") }
+        val result = runCatching {
+            runBlocking { RootfsExtractor().extract(File(root, "missing"), root).collect {} }
+        }
+        assertTrue(result.isFailure)
+        assertEquals("keep", notes.readText())
+    }
+
+    @Test
+    fun `archive hard link source cannot traverse a linked parent`() {
+        val dir = tempDir("asl-archive-parent")
+        val archive = File(dir, "rootfs.tar.gz")
+        val target = File(dir, "original").apply { writeText("keep") }
+        val link = TarArchiveEntry("linked", TarConstants.LF_SYMLINK).apply { linkName = dir.absolutePath }
+        val copy = TarArchiveEntry("copy", TarConstants.LF_LINK).apply { linkName = "linked/original" }
+        writeTarGz(archive, listOf(link to null, copy to null))
+        val root = File(dir, "rootfs")
+        val result = runCatching { runBlocking { RootfsExtractor().extract(archive, root).collect {} } }
+        assertTrue(result.exceptionOrNull() is java.io.IOException)
+        assertFalse(File(root, "copy").exists())
+        assertEquals("keep", target.readText())
+    }
+
+    @Test
     fun `hard link in tar is extracted as a copy with the same contents`() {
         val dir = tempDir("asl-extract")
         val archive = File(dir, "rootfs.tar.gz")

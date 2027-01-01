@@ -11,8 +11,13 @@ ASL is a native Android app for choosing and running Linux distributions
 - [GitHub release](https://github.com/mdfpva/ASL/releases/tag/v0.6.3)
   published on 2026-12-31 at `7568af18bd86bd68f19c59da3806a9e31c563842`.
   Both flavors passed 131 tests each. Signed artifacts, checksums and
-  outstanding Play checks are recorded in `docs/PLAY.md`. The next planned
-  milestone is the v0.6.4 audit; it requires separate approval.
+  outstanding Play checks are recorded in `docs/PLAY.md`. The user approved
+  the v0.6.4 technical audit on 2027-01-01. Both variants passed 147 JVM
+  tests; debug builds and Play lint passed (0 errors, 36 warnings). Isolated
+  archive lifecycle tests ran, and the user reported passing the manual
+  4 KB-device checklist. The user confirmed Android file rename works with
+  the updated APK. See `docs/AUDIT-0.6.4.md` for remaining checks.
+  This does not authorize a version bump, push, signing or publication.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
 - Fresh shell startup reuses the saved idle prompt line. Keep
@@ -260,6 +265,19 @@ proot \
 
 ### Distro Store and rootfs
 
+- Keep valid earlier installs usable across catalog changes. A version
+  marker records the downloaded image. Never delete existing distro data
+  on install, retry, cancellation or failed validation. Offer file recovery
+  and confirmed deletion for incomplete installations.
+- Serialize install, prepare and uninstall per distro. Extract into a fresh
+  `downloads/<id>.installing` directory, validate and prepare there, then
+  move it into place. Only discard staging data. Tree deletion must not
+  follow symlinks. Do not treat failed listings as empty folders on cut.
+- Preserve existing DNS, hosts and custom preload entries on reopen.
+  Replace changed compatibility files through same-directory atomic moves.
+- Set `ASL_TEST_ARCHIVES` to the directory containing all three pinned
+  archives to include isolated offline installation tests. Force a test
+  rerun when changing this environment variable.
 - Rootfs archives may use `.tar.gz` or `.tar.xz`.
 - Verify SHA-256 before extraction.
 - Validate archive paths and prevent writes through extracted symlinks.
@@ -430,6 +448,8 @@ proot \
 - In Termux/aarch64, use the native `aapt2` through
   `android.aapt2FromMavenOverride=$PREFIX/bin/aapt2`.
 - Project Gradle settings limit memory usage for Android/Termux.
+- Audit scope, preservation safeguards, test procedures and outstanding
+  verification for v0.6.4: `docs/AUDIT-0.6.4.md`.
 
 ## Development workflow
 
@@ -534,11 +554,124 @@ until verified. A signed bundle alone does not establish Play eligibility.
 - For user testing, copy the debug APK to Android Downloads
   (`/storage/emulated/0/Download` or `~/storage/downloads`) with a clear
   versioned filename and report its SHA-256.
+- For the v0.6.4 audit, use the device checklist below. Do not ask the user to
+  uninstall ASL or delete an existing distro to test persistence.
+- User reported the manual Android checklist passed; Termux returned
+  `getconf PAGE_SIZE = 4096` (4 KB). This records a successful report on a
+  4 KB environment only; it does not verify runtime behavior on 16 KB devices.
+  The user reported and then confirmed fixing Android-file rename. Rename no
+  longer gates on the target file's `canWrite()` result; filesystem/SAF
+  rename operations decide permission. SAF calls
+  `DocumentsContract.renameDocument` directly because AndroidX's
+  `SingleDocumentFile.renameTo()` is unsupported and throws. A unit test covers
+  a read-only file in a writable parent plus destination collision.
+  Both current debug APKs passed `zipalign -c -P 16 4`; their ARM64 ELF LOAD
+  segments, including the bundled compatibility shims, have 16 KB alignment.
+  The user has no 16 KB device, so runtime testing on 16 KB hardware is
+  unavailable. Device model, Android version and the distro-by-distro results
+  were not provided. Final diff review found no blocking issue. Release
+  APK/AAB checks remain open.
 - Explain debug-APK security/Play Protect warnings using `docs/SECURITY.md`;
   never present a debug build as a production release or claim it will pass
   every scan.
 - Do not bump the version, publish a release, or prepare release artifacts until
   the user confirms testing and asks for a release.
+
+### v0.6.4 manual Android test checklist
+
+Definitions and where commands go:
+
+- **ASL Terminal** means the terminal screen inside ASL, after opening one
+  particular Linux distribution. Linux commands (`cat`, `apk`, `apt-get`) go
+  there, not in Termux.
+- **Termux prompt** means the ordinary Termux shell, outside ASL and outside
+  any ASL Linux terminal. The `adb shell ...` command goes there, if `adb` is
+  connected and available. Shizuku grants shell access to compatible tools;
+  it does not necessarily install the `adb` command itself.
+- **Restart** means force-stop ASL and open it again. It does not mean
+  uninstalling ASL. **SAF** is Android's folder chooser: ASL's “Add phone
+  folder” button opens it so the user can grant access to one chosen folder.
+- **16 KB pages** describe the phone's memory-page size, not storage space.
+  `getconf PAGE_SIZE` normally prints `4096` (4 KB) or `16384` (16 KB). Do not
+  ask the user to change this setting.
+
+Do these steps in order:
+
+1. **Install the APK without uninstalling ASL.** In Android's Downloads app,
+   tap `asl-v0.6.3-debug.apk` and accept Install/Update if offered. This is the
+   Standard debug APK; its displayed version remains 0.6.3 because no version
+   bump was authorized. If Android refuses the update or reports a signature
+   conflict, stop and record the exact message. Do not uninstall ASL or clear
+   its data to get past the error.
+2. **Check the installed distros.** Open ASL → **ASL Files** and write down
+   which of Alpine, Ubuntu and Debian are listed. Do not delete or reinstall
+   any listed distro. If one is absent and the user wants all three tested,
+   install only that missing distro once from **Distro Store**. Installation
+   can download a large archive and needs internet.
+3. **Run the Linux/persistence commands once per installed distro.** For each
+   distro, tap its **Terminal** row in ASL Files. At that distro's ASL Terminal
+   prompt, run these lines:
+
+   ```sh
+   cat /etc/os-release
+   id
+   printf 'ASL audit persistence check\n' > /root/asl-audit-persistence.txt
+   cat /root/asl-audit-persistence.txt
+   ```
+
+   The first command must identify the distro. The last must print exactly
+   `ASL audit persistence check`. Keep a note of each result.
+4. **Test package installation in each distro separately, at that same ASL
+   Terminal prompt.** These commands need internet. Run the Alpine command
+   only in Alpine:
+
+   ```sh
+   apk update && apk add --no-cache nano
+   ```
+
+   Run the Debian/Ubuntu command in each of Debian and Ubuntu:
+
+   ```sh
+   apt-get update && apt-get install -y nano
+   ```
+
+   Do not run `apt upgrade`, `apk upgrade`, or any full-system upgrade. It is
+   okay to leave `nano` installed. If a command fails, copy its exact error;
+   do not try other repair or removal commands.
+5. **Test persistence across an ASL restart.** On Android, open Settings →
+   Apps → ASL → **Force stop**, then launch ASL again. Return to each same
+   distro's ASL Terminal and run:
+
+   ```sh
+   cat /root/asl-audit-persistence.txt
+   ```
+
+   Each must still print `ASL audit persistence check`. Do not uninstall ASL
+   or the distros: this test is a restart, not a reinstall.
+6. **Test SAF folder access in ASL.** Open ASL → **ASL Files** → **Add phone
+   folder**. Android's folder chooser appears. Select a test folder under
+   Documents (make `ASL-audit` there if Android offers “New folder”), then
+   grant access. Back in ASL, open that selected folder, press **New folder**
+   and create `asl-test`. Go back and reopen the selected folder; confirm
+   `asl-test` is still listed. Do not delete or rename personal files. This
+   checks Android's selected-folder permission, not PRoot mounts.
+7. **Check the phone's page size if possible.** Leave ASL. At the normal
+   Termux prompt (not an ASL distro terminal), run:
+
+   ```sh
+   adb shell getconf PAGE_SIZE
+   ```
+
+   If `adb` is unavailable in Termux, run `getconf PAGE_SIZE` in the
+   ADB/Shizuku-provided shell instead. Report `16384` for a 16 KB device or
+   `4096` for a 4 KB device. If neither command works, report the exact
+   message; do not install/uninstall apps or change Android settings for this
+   check.
+8. **Report results.** Send the phone model and Android version; whether APK
+   installation succeeded; which distros were tested; the outputs/errors from
+   steps 3–7; and screenshots of failures. Leave ASL and all existing distro
+   data installed. The temporary Linux text file and `asl-test` folder can be
+   left in place or removed later if desired.
 
 ## Limitations
 

@@ -4,19 +4,29 @@ import android.util.Log
 import com.mdfpva.asl.core.rootfs.RootfsDownloader
 import com.mdfpva.asl.core.rootfs.RootfsExtractor
 import com.mdfpva.asl.core.rootfs.Sha256
+import com.mdfpva.asl.core.rootfs.deleteTree
 import com.mdfpva.asl.core.proot.ProotExecutor
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.InstallState
 import com.mdfpva.asl.domain.repository.DistroRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.AtomicMoveNotSupportedException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Filesystem-backed implementation of [DistroRepository].
@@ -42,6 +52,8 @@ class FileDistroRepository(
     private val downloadsDir = File(baseDir, "downloads")
     private val distrosDir = File(baseDir, "distros")
     private val metaDir = File(baseDir, "meta")
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private fun lock(distro: Distro) = locks.computeIfAbsent(distro.id) { Mutex() }
 
     override fun rootfsDir(distro: Distro): File = File(distrosDir, distro.id)
 
@@ -55,22 +67,32 @@ class FileDistroRepository(
 
     override fun isInstalled(distro: Distro): Boolean {
         val marker = versionFile(distro)
-        if (!marker.exists() || marker.readText().trim() != distro.version) return false
+        // The marker records the original download, not the current catalog version.
+        if (!Files.isRegularFile(marker.toPath(), NOFOLLOW_LINKS) || marker.length() == 0L) return false
         // Absolute rootfs symlinks (e.g. /bin/sh -> /bin/busybox or /bin/dash)
         // do NOT resolve from the host system (Android). Validate entries that
         // exist in every distro without following the link: `/bin/sh` and
         // `/etc/os-release`.
         val rootfs = rootfsDir(distro)
-        return entryExists(rootfs, "bin/sh") && entryExists(rootfs, "etc/os-release")
+        return Files.isDirectory(rootfs.toPath(), NOFOLLOW_LINKS) &&
+            entryExists(rootfs, "bin/sh") && entryExists(rootfs, "etc/os-release")
     }
 
-    /** True if the path exists in the rootfs (file, directory, or even dangling symlink). */
+    /** Accept regular files and guest links, including absolute links unresolved on Android. */
     private fun entryExists(rootfs: File, relativePath: String): Boolean {
         val path = File(rootfs, relativePath).toPath()
-        return Files.isRegularFile(path) || Files.isDirectory(path) || Files.isSymbolicLink(path)
+        return Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.isSymbolicLink(path)
     }
 
     override fun install(distro: Distro): Flow<InstallState> = flow {
+        lock(distro).withLock { emitAll(installLocked(distro)) }
+    }.catch { error ->
+        if (error !is Exception || error is kotlinx.coroutines.CancellationException) throw error
+        Log.e(TAG, "Failed to install ${distro.id}", error)
+        emit(InstallState.Error(error.message ?: "Unexpected error during installation."))
+    }.flowOn(Dispatchers.IO)
+
+    private fun installLocked(distro: Distro): Flow<InstallState> = flow {
         if (isInstalled(distro)) {
             emit(InstallState.Ready)
             return@flow
@@ -79,10 +101,20 @@ class FileDistroRepository(
         val archive = File(downloadsDir, distro.archiveFileName)
         val partial = File(downloadsDir, "${archive.name}.part")
         val rootfs = rootfsDir(distro)
-        var extractionStarted = false
+        if (!Files.notExists(rootfs.toPath(), NOFOLLOW_LINKS)) {
+            emit(
+                InstallState.Error(
+                    "Cannot install over existing distro files. Copy important files elsewhere before deleting this distro.",
+                    existingFiles = true,
+                ),
+            )
+            return@flow
+        }
+        val staging = File(downloadsDir, "${distro.id}.installing")
 
         try {
             downloadsDir.mkdirs()
+            if (Files.exists(staging.toPath(), NOFOLLOW_LINKS)) deleteTree(staging.toPath())
 
             val cachedArchiveIsValid = archive.exists() &&
                 sha256(archive).equals(distro.sha256, ignoreCase = true)
@@ -98,8 +130,7 @@ class FileDistroRepository(
             }
 
             emit(InstallState.Verifying)
-            val actualSha = sha256(archive)
-            if (!actualSha.equals(distro.sha256, ignoreCase = true)) {
+            if (!cachedArchiveIsValid && !sha256(archive).equals(distro.sha256, ignoreCase = true)) {
                 archive.delete()
                 emit(
                     InstallState.Error(
@@ -109,53 +140,81 @@ class FileDistroRepository(
                 return@flow
             }
 
-            if (rootfs.exists()) rootfs.deleteRecursively()
-            extractionStarted = true
-            extractor.extract(archive, rootfs).collect { progress ->
+            extractor.extract(archive, staging).collect { progress ->
                 emit(InstallState.Extracting(progress))
             }
-            extractor.prepareRootfs(rootfs)
-            extractor.configureSshdDefaults(rootfs)
+            if (!entryExists(staging, "bin/sh") || !entryExists(staging, "etc/os-release")) {
+                throw IOException("The extracted distribution is incomplete.")
+            }
+            extractor.prepareRootfs(staging, freshInstall = true)
+            extractor.configureSshdDefaults(staging)
 
             val packageIndexWarning = prootExecutor?.let { executor ->
                 emit(InstallState.RefreshingPackageIndexes)
-                refreshPackageIndexes(executor, rootfs, distro)
+                refreshPackageIndexes(executor, staging, distro)
             }
 
+            currentCoroutineContext().ensureActive()
+            distrosDir.mkdirs()
             metaDir.mkdirs()
-            versionFile(distro).writeText(distro.version)
+            try {
+                Files.move(staging.toPath(), rootfs.toPath(), ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(staging.toPath(), rootfs.toPath())
+            }
+            writeVersionMarker(distro)
             archive.delete()
             if (packageIndexWarning == null) {
                 emit(InstallState.Ready)
             } else {
                 emit(InstallState.ReadyWithWarning(packageIndexWarning))
             }
-        } catch (e: CancellationException) {
+        } finally {
             partial.delete()
-            if (extractionStarted) rootfs.deleteRecursively()
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to install ${distro.id}", e)
-            partial.delete()
-            if (extractionStarted) rootfs.deleteRecursively()
-            emit(InstallState.Error(e.message ?: "Unexpected error during installation."))
+            if (Files.exists(staging.toPath(), NOFOLLOW_LINKS)) deleteTree(staging.toPath())
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     override suspend fun ensurePrepared(distro: Distro): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (isInstalled(distro)) {
-                extractor.prepareRootfs(rootfsDir(distro))
+        lock(distro).withLock {
+            try {
+                if (isInstalled(distro)) extractor.prepareRootfs(rootfsDir(distro))
+                Result.success(Unit)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(error)
             }
-            Unit
         }
     }
 
     override suspend fun uninstall(distro: Distro): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            rootfsDir(distro).deleteRecursively()
-            versionFile(distro).delete()
-            Unit
+        lock(distro).withLock {
+            try {
+                val root = rootfsDir(distro).toPath()
+                if (!Files.notExists(root, NOFOLLOW_LINKS)) deleteTree(root)
+                Files.deleteIfExists(versionFile(distro).toPath())
+                Result.success(Unit)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+        }
+    }
+
+    private fun writeVersionMarker(distro: Distro) {
+        val target = versionFile(distro)
+        val temp = File.createTempFile(".${distro.id}-", ".tmp", metaDir)
+        try {
+            temp.writeText(distro.version)
+            try {
+                Files.move(temp.toPath(), target.toPath(), ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            temp.delete()
         }
     }
 
@@ -176,10 +235,7 @@ class FileDistroRepository(
                 .firstOrNull { it.isNotBlank() }
                 ?.trim()
                 ?.take(MAX_WARNING_DETAILS_LENGTH)
-            Log.w(
-                TAG,
-                "Package-index refresh for ${distro.id} exited with ${commandResult.exitCode}: $details",
-            )
+            Log.w(TAG, "Package-index refresh for ${distro.id} exited with ${commandResult.exitCode}")
             return packageIndexWarning(command, details)
         }
         return null

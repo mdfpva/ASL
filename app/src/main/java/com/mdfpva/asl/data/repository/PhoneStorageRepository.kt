@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import android.database.Cursor
 import androidx.documentfile.provider.DocumentFile
 import com.mdfpva.asl.R
+import com.mdfpva.asl.core.rootfs.deleteTree
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -162,24 +163,30 @@ class PhoneStorageRepository(context: Context) {
     fun rename(uriString: String, newName: String): Result<Unit> = runCatching {
         validateName(newName)
         if (uriString.startsWith(FILE_URI_PREFIX)) {
-            val item = file(uriString)
+            val item = deletionFile(uriString)
             if (isRoot(item)) throw IOException("Cannot rename a storage root.")
-            if (!item.canWrite() || !File(item.parentFile, newName).let { !it.exists() && item.renameTo(it) }) {
-                throw IOException("Could not rename this shared-storage item.")
-            }
+            renameSharedStorageItem(item, newName)
             return@runCatching
         }
         val item = document(uriString)
-        if (!item.canWrite()) throw IOException("Android does not allow changing this item.")
-        if (!item.renameTo(newName)) throw IOException("Android could not rename this item.")
+        if (item.name == newName) return@runCatching
+        val renamedUri = DocumentsContract.renameDocument(
+            resolver,
+            safDocumentUri(uriString),
+            newName,
+        )
+        if (renamedUri == null) {
+            throw IOException("Android's folder provider does not support renaming this item.")
+        }
     }
 
     fun delete(uriString: String): Result<Unit> = runCatching {
         if (uriString.startsWith(FILE_URI_PREFIX)) {
-            val item = file(uriString)
-            if (isRoot(item) || !item.deleteRecursively()) {
+            val item = deletionFile(uriString)
+            if (isRoot(item)) {
                 throw IOException("Could not delete this shared-storage item.")
             }
+            deleteTree(item.toPath())
             return@runCatching
         }
         val item = document(uriString)
@@ -273,6 +280,12 @@ class PhoneStorageRepository(context: Context) {
 
     internal fun file(uriString: String): File =
         checkedStoragePath(File(Uri.parse(uriString).path ?: throw IOException("Invalid path.")), allowedRoots())
+
+    internal fun deletionFile(uriString: String): File =
+        checkedStorageDeletionPath(
+            File(Uri.parse(uriString).path ?: throw IOException("Invalid path.")),
+            allowedRoots(),
+        )
 
     private fun sharedStorageRoots(): List<File> {
         val externalRoot = Environment.getExternalStorageDirectory()

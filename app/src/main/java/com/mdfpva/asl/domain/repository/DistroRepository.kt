@@ -10,7 +10,7 @@ import java.io.File
  */
 interface DistroRepository {
 
-    /** True if the distro rootfs is extracted, valid, and at the expected version. */
+    /** A complete installed rootfs remains usable across catalog version changes. */
     fun isInstalled(distro: Distro): Boolean
 
     /** IDs of distros with an installation marker. */

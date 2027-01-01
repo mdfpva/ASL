@@ -224,6 +224,7 @@ private fun DistroCard(
     val distro = item.distro
     val state = item.installState
     val busy = state.isInProgress
+    val recovery = state is InstallState.Error && state.existingFiles
 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -237,7 +238,7 @@ private fun DistroCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Version ${distro.version} · arm64-v8a",
+                        text = "Catalog version ${distro.version} · arm64-v8a",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -335,6 +336,10 @@ private fun DistroCard(
                     Text(text = "Installing…")
                 }
 
+                recovery -> OutlinedButton(onClick = onBrowseFilesClick, modifier = Modifier.fillMaxWidth()) {
+                    Text(text = "Browse files")
+                }
+
                 item.isInstalled -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -366,7 +371,7 @@ private fun DistroCard(
                     )
                 }
             }
-            if (item.isInstalled && !busy) {
+            if ((item.isInstalled || recovery) && !busy) {
                 TextButton(
                     onClick = onUninstallClick,
                     modifier = Modifier.align(Alignment.End),

@@ -92,6 +92,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 - **Per-distro storage and state** under `filesDir/distros/<id>` with a version
   marker in `filesDir/meta/<id>.version`; install, open terminal, browse files,
   and delete with confirmation per distro.
+  Catalog changes keep existing installations accessible. The displayed
+  catalog version describes the available download.
+  If ASL finds incomplete distro files, use **Browse files** to copy anything
+  important to another location before using **Delete**. Deletion is permanent.
+  See the [v0.6.4 audit](docs/AUDIT-0.6.4.md) for the scope of these changes.
 - **PRoot wrapper** (`ProotCommandBuilder` / `ProotExecutor`): rootfs `-r`,
   bind mounts for `/dev`, `/proc`, `/sys`, `-w /root`, `-0`; interactive
   `/bin/bash -l` on Ubuntu/Debian and `/bin/sh -l` (BusyBox ash) on Alpine.
@@ -313,13 +318,17 @@ release key; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 ## Tests
 
 - JVM unit tests: `gradle :app:testStandardDebugUnitTest
-  :app:testPlayDebugUnitTest` — 117 test methods per flavor across 20 files
-  covering `FileMimeType`, `TcpPortForwarder`, `ProotCommandBuilder`,
+  :app:testPlayDebugUnitTest` — 147 test methods per flavor across 23 files,
+  covering `FileMimeType`,
+  `TcpPortForwarder`, `ProotCommandBuilder`,
   `RootfsCompression`, `RootfsExtractor`, `RootfsFileBrowser`, `RootfsPaths`,
   `TerminalEmulator`, `TerminalKeys`, `TerminalSelection`, `TerminalPalette`,
   `TerminalHistoryStore`, `TerminalSnapshotCodec`, `TerminalUiColors`,
   `Utf8StreamDecoder`, `TerminalMetrics`, `TerminalRuntimeRegistry`,
-  `TerminalNavigationAction`, `FileDistroRepository`, and `DistroCatalog`.
+  `TerminalNavigationAction`, `ProotExecutor`, `FileDistroRepository`, and
+  `DistroCatalog`.
+  Set `ASL_TEST_ARCHIVES` to a directory containing the three catalog archives
+  to include offline installation, reopening and removal on temporary copies.
 - Instrumented device tests (requires `adb`):
   `app/src/androidTest/.../MvpDeviceTest.kt` — real Alpine installation,
   non-interactive PRoot command, and PTY terminal.

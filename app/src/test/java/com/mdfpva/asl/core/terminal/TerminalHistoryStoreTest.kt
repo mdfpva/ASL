@@ -1,6 +1,9 @@
 package com.mdfpva.asl.core.terminal
 
 import java.io.File
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
@@ -36,6 +39,21 @@ class TerminalHistoryStoreTest {
         file.writeText("not gzip")
         assertNull(store.load("broken"))
         assertTrue(file.exists())
+    }
+
+    @Test
+    fun `streaming storage preserves version one bytes and rejects trailing data`() {
+        val store = TerminalHistoryStore(temp.root)
+        val snapshot = TerminalEmulator(40, 120).feed("history\r\n")
+        val bytes = TerminalSnapshotCodec.encode(snapshot)
+        store.save("alpine", snapshot)
+        val file = File(temp.root, "alpine.snapshot.gz")
+        GZIPInputStream(file.inputStream()).use { assertArrayEquals(bytes, it.readBytes()) }
+        GZIPOutputStream(file.outputStream()).use {
+            it.write(bytes)
+            it.write(ByteArray(1024 * 1024))
+        }
+        assertNull(store.load("alpine"))
     }
 
     @Test

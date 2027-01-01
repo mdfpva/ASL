@@ -5,6 +5,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /** Binary codec for persisted terminal buffers. */
 internal object TerminalSnapshotCodec {
@@ -17,7 +19,12 @@ internal object TerminalSnapshotCodec {
 
     fun encode(snapshot: TerminalSnapshot): ByteArray {
         val bytes = ByteArrayOutputStream()
-        DataOutputStream(bytes).use { out ->
+        encode(snapshot, bytes)
+        return bytes.toByteArray()
+    }
+
+    fun encode(snapshot: TerminalSnapshot, destination: OutputStream) {
+        DataOutputStream(destination).let { out ->
             out.writeInt(MAGIC)
             out.writeInt(VERSION)
             writeLines(out, snapshot.history, snapshot.historyWrapped)
@@ -28,11 +35,12 @@ internal object TerminalSnapshotCodec {
             out.writeBoolean(snapshot.appCursorKeys)
             out.writeBoolean(snapshot.altScreen)
         }
-        return bytes.toByteArray()
     }
 
-    fun decode(bytes: ByteArray): TerminalSnapshot {
-        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
+    fun decode(bytes: ByteArray): TerminalSnapshot = decode(ByteArrayInputStream(bytes))
+
+    fun decode(source: InputStream): TerminalSnapshot =
+        DataInputStream(source).let { input ->
             if (input.readInt() != MAGIC) throw IOException("Invalid terminal snapshot magic")
             if (input.readInt() != VERSION) throw IOException("Unsupported terminal snapshot version")
             var cellBudget = MAX_CELLS
@@ -45,7 +53,7 @@ internal object TerminalSnapshotCodec {
             val appCursorKeys = input.readBoolean()
             val altScreen = input.readBoolean()
             if (input.read() != -1) throw IOException("Trailing terminal snapshot data")
-            return TerminalSnapshot(
+            TerminalSnapshot(
                 history = history,
                 screen = screen,
                 cursorRow = cursorRow,
@@ -57,7 +65,6 @@ internal object TerminalSnapshotCodec {
                 screenWrapped = screenWrapped,
             )
         }
-    }
 
     private fun writeLines(
         out: DataOutputStream,

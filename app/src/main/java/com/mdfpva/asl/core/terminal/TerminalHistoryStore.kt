@@ -23,8 +23,9 @@ class TerminalHistoryStore(
         val file = fileFor(distroId)
         if (!file.isFile) return null
         return try {
-            val bytes = GZIPInputStream(FileInputStream(file)).use { it.readBytes() }
-            TerminalSnapshotCodec.decode(bytes)
+            FileInputStream(file).use { raw ->
+                GZIPInputStream(raw).buffered().use { TerminalSnapshotCodec.decode(it) }
+            }
         } catch (_: IOException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -41,8 +42,8 @@ class TerminalHistoryStore(
         val temp = File(directory, "${target.name}.tmp")
         try {
             FileOutputStream(temp).use { output ->
-                GZIPOutputStream(output).use { gzip ->
-                    gzip.write(TerminalSnapshotCodec.encode(snapshot))
+                GZIPOutputStream(output).buffered().use { gzip ->
+                    TerminalSnapshotCodec.encode(snapshot, gzip)
                 }
             }
             try {

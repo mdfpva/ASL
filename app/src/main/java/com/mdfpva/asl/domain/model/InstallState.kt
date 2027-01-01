@@ -35,6 +35,7 @@ sealed interface InstallState {
 
     data class Error(
         val message: String,
+        val existingFiles: Boolean = false,
     ) : InstallState
 }
 
