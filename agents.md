@@ -529,6 +529,9 @@ until verified. A signed bundle alone does not establish Play eligibility.
 - [ ] Verify the offline privacy dialog on device and publish the same revision
   at a public HTTPS URL. Reconcile Android backup, terminal history, automatic package-index
   refresh and third-party network requests with the policy and Data safety.
+- Current code review found no analytics, ads, crash-reporting or tracking
+  dependency; the downloader and automatic package-index requests still expose
+  network metadata to external hosts. See the 2027-01-01 notes in `docs/PLAY.md`.
 - [ ] Run both flavors' tests and debug builds plus `:app:lintPlayRelease`.
   After explicit release authorization, verify the exact signed `playRelease`
   AAB with `bundletool validate`, `dump manifest`, `dump config`, `jarsigner`

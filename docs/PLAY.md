@@ -379,6 +379,31 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 
 ## Current Play readiness status
 
+### Data-safety code review — 2027-01-01
+
+Review of the current source, manifest, and declared dependencies found:
+
+- No account system, ads, analytics, crash-reporting, or tracking SDK/dependency.
+- ASL's rootfs downloader sends a fixed `User-Agent: ASL/0.1 (Android)` and
+  downloads from the catalog's HTTPS hosts when the user requests installation.
+- Installing a distro automatically runs `apt-get update` or `apk update`;
+  package mirrors receive those requests and the network necessarily exposes
+  the device's IP address to the contacted services. The privacy policy
+  describes package mirrors, DNS, third-party processing, and user-directed
+  Linux/network traffic.
+- User-launched Linux programs and configured TCP forwarding can contact other
+  endpoints. Those are not app telemetry, but the destinations process traffic
+  according to their own policies.
+- Android backup is disabled and cloud backup/device-transfer exclusions are
+  configured for app-private data.
+
+This source review does **not** establish how external hosts retain or use
+request metadata and does not decide the Play Data safety answer. The saved
+Console form was reported as “No” for collection/sharing; reconcile that
+answer and the exact definitions with Play support before saving/submitting
+declarations. Do not change the Console or upload an AAB while the executable
+code policy request is unresolved.
+
 - [x] Play Console developer account created and verified (user confirmed).
 - [x] The 2026-12-31 dashboard shows ASL (`com.mdfpva.asl`) with closed
       testing unlocked and no outstanding app setup checklist. Internal
