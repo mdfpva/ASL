@@ -91,11 +91,12 @@ to this build session for collecting device logs or running instrumented tests.
 - **User-reported passed:** manual Android checklist, including distro launch,
   package-manager checks, persistence after app restart and SAF folder access.
   The reported `getconf PAGE_SIZE` result was `4096` (4 KB). The user also
-  confirmed Android file copy/paste and rename work with the updated APK.
+  confirmed Android file copy/paste, rename, and SAF cut/paste plus deletion
+  of empty test folders work with the updated APK.
 - **Still required:** test on 16 KB page-size hardware. The user's reported
   result only verifies the 4 KB environment. The device model, Android
   version and distro-by-distro outputs were not provided. The user has no
   16 KB device, so this runtime check is currently unavailable.
-- End-to-end SAF cut/delete and symlink handling were not confirmed by the
-  user and remain unverified on device.
+- SAF symlink handling remains unverified on device; the user tested cut/paste
+  and deletion only with empty ordinary folders.
 - Play release signatures and AAB delivery remain unverified and unauthorized.

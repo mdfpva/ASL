@@ -15,8 +15,9 @@ ASL is a native Android app for choosing and running Linux distributions
   the v0.6.4 technical audit on 2027-01-01. Both variants passed 147 JVM
   tests; debug builds and Play lint passed (0 errors, 36 warnings). Isolated
   archive lifecycle tests ran, and the user reported passing the manual
-  4 KB-device checklist. The user confirmed Android file rename works with
-  the updated APK. See `docs/AUDIT-0.6.4.md` for remaining checks.
+  4 KB-device checklist. The user confirmed Android file copy/paste, rename,
+  cut/paste and deletion of test folders work. See `docs/AUDIT-0.6.4.md` for
+  remaining checks.
   This does not authorize a version bump, push, signing or publication.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
@@ -655,7 +656,15 @@ Do these steps in order:
    and create `asl-test`. Go back and reopen the selected folder; confirm
    `asl-test` is still listed. Do not delete or rename personal files. This
    checks Android's selected-folder permission, not PRoot mounts.
-7. **Check the phone's page size if possible.** Leave ASL. At the normal
+7. **Test cut/paste and delete only test folders.** In that selected test
+   folder, create empty folders `asl-audit-src` and `asl-audit-dest`. On the
+   source row choose **More → Cut**, open the destination, then tap the
+   **Paste/Move … here** button shown at the top. Go back and confirm the
+   source is gone from its old location and now exists inside the destination.
+   At the parent folder, choose **More → Delete** for the test destination and
+   confirm; it and its nested test source should disappear. Stop and report
+   any error instead of retrying against other files.
+8. **Check the phone's page size if possible.** Leave ASL. At the normal
    Termux prompt (not an ASL distro terminal), run:
 
    ```sh
@@ -667,9 +676,9 @@ Do these steps in order:
    `4096` for a 4 KB device. If neither command works, report the exact
    message; do not install/uninstall apps or change Android settings for this
    check.
-8. **Report results.** Send the phone model and Android version; whether APK
+9. **Report results.** Send the phone model and Android version; whether APK
    installation succeeded; which distros were tested; the outputs/errors from
-   steps 3–7; and screenshots of failures. Leave ASL and all existing distro
+   steps 3–8; and screenshots of failures. Leave ASL and all existing distro
    data installed. The temporary Linux text file and `asl-test` folder can be
    left in place or removed later if desired.
 
