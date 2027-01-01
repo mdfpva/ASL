@@ -390,9 +390,10 @@ in the Play Console mobile app using a physical, non-rooted Android 10+ phone.
 - [x] The user confirmed creating ASL Android Beta Testers. The draft used
       public discovery and joining, member-only conversations and posting,
       and an owner-only roster. Verify settings before sharing publicly.
-- [ ] In Alpha → Testers → Google Groups, enter the confirmed
-      group email in Alpha → Testers, set feedback to `mdfpva@outlook.com`
-      and save. Group members must also opt in to the test. Keep participant details
+- [x] On 2027-01-01 the user reported saving the group and feedback contact
+      in Alpha → Testers → Google Groups. The exported form predates the save.
+- [ ] Before recruitment, verify the saved group, feedback address and public
+      group link. Group members must also opt in to the test. Keep participant details
       out of Git. Share the opt-in link after the test is published.
       Keep the AAB on hold pending policy clarification and explicit authorization.
 - [ ] Dashboard: zero testers opted in. After release, at least 12 testers

@@ -42,10 +42,11 @@ ASL is a native Android app for choosing and running Linux distributions
   response time is two business days. The automated recommendation flagged
   both native rootfs downloads and subsequent package installs as risks.
   Step 4: the 2026-12-31 dashboard shows `com.mdfpva.asl`, no remaining
-  setup checklist and closed testing unlocked. Alpha is inactive (1/4):
-  country selection complete, exact territories unconfirmed. Google Groups
-  selected in the form. The user confirmed creating ASL Android Beta Testers.
-  Verify its address, then save the group and feedback contact in Alpha.
+  setup checklist and closed testing unlocked. Country selection complete,
+  exact territories unconfirmed. On 2027-01-01 the user reported saving
+  ASL Android Beta Testers and the feedback contact in Alpha. The last
+  exported form predates the save; verify settings before public recruitment.
+  Welcome and LinkedIn drafts prepared locally, publication unconfirmed.
   Keep participant addresses out of Git. The opt-in link is unavailable
   until the test is published.
   The en-US listing is ready to send for review. The dashboard does not
