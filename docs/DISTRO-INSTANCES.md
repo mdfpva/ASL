@@ -66,11 +66,14 @@ running sessions.
    uses a separate application ID and therefore does not share app data with a
    release install; legacy migration is covered by the automated repository
    test and must be checked again during a same-signature Standard upgrade.
-2. Create two Alpine instances with different names and one Debian instance.
-3. Open each terminal, install a package in only one Alpine, and confirm the
-   other Alpine is unchanged. Record the following output in both Alpine
-   terminals if package state looks shared. `ASL_DISTRO_INSTANCE_ID` and
-   `ASL_DISTRO_ROOTFS` must differ:
+2. Do not delete or reinstall existing distro instances as part of this test.
+   If two Alpine instances and a Debian instance already exist, use them. If
+   an Alpine test instance was deleted during an earlier checklist, do not
+   recreate it just for this diagnostic: the legacy Alpine and one named
+   Alpine are enough.
+3. In each existing Alpine terminal, run this read-only diagnostic. Include
+   every Alpine that is still installed. `ASL_DISTRO_INSTANCE_ID` and
+   `ASL_DISTRO_ROOTFS` must differ between separate installations:
 
    ```sh
    printf 'instance=%s\nfamily=%s\nrootfs=%s\n' \
@@ -82,14 +85,22 @@ running sessions.
    fi
    ```
 
-   Do not uninstall packages or remove rootfs files as part of this diagnostic.
-4. Create a file in each instance and verify the Explorer opens the matching
-   rootfs. Rename an instance and confirm its files and shell still open.
+   Do not install or uninstall packages, or remove rootfs files, during this
+   diagnostic. Report the full output from each terminal.
+4. Create a uniquely named test file in each instance and verify the Explorer
+   opens the matching rootfs. Rename an instance and confirm its files and
+   shell still open.
 5. Enable background mode for two instances and verify notifications identify
    and stop the correct session independently.
-6. Delete one instance and confirm the other Alpine and Debian remain intact.
-7. Restart ASL and confirm names, installations, and selected-folder binds
+6. Restart ASL and confirm names, installations, and selected-folder binds
    remain associated with the same stable IDs. Enable Android shared storage
    for only one installation, restart its terminal, and confirm `/storage` and
    `~/storage` expose shared storage only there; leave it off for the other
-   instance and confirm that instance remains on its private storage.
+   instance and confirm that instance remains on its private storage. Deletion
+   is intentionally excluded from this checklist to avoid accidental data loss;
+   test it only with a clearly disposable instance when separately agreed.
+
+An always-available shared directory across all Linux installations is a
+separate follow-up design. It is not part of the current per-instance Android
+storage bind and must not be simulated by enabling shared Android storage for
+every instance.
