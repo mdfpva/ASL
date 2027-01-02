@@ -148,10 +148,8 @@ fun ExplorerHomeScreen(
                         subtitle = when {
                             folder.isSharedByAllDistros ->
                                 "Always shared by all Linux installations · /shared and ~/shared"
-                            folder.isDistroStorage ->
-                                "Storage for this installation · /storage and ~/storage"
                             folder.isAppStorage ->
-                                "App-private storage retained for legacy installations"
+                                "Previous app-private storage retained for existing installations"
                             folder.uri.startsWith("file://") -> "Android shared storage on this device"
                             else -> "Android folder · user-selected"
                         },

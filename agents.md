@@ -247,8 +247,12 @@ proot \
   prior private path.
 - `filesDir/shared` is always mounted at `/shared` and linked as `~/shared` in
   every distro. Keep it separate from per-instance `storage` and Android
-  shared storage. ASL Files labels them **ASL Shared · all Linux installations**,
-  **Linux storage · <instance name>**, and Android roots distinctly.
+  shared storage. ASL Files labels the common root **ASL Shared · all Linux
+  installations** and must not add duplicate top-level rows for per-instance
+  storage already reached through the distro entries. Existing files in the
+  former common app-private storage are copied once under
+  `shared/Legacy ASL storage`, preserving the old source and excluding the
+  newer `instances/` subtree.
 - Phone storage file operations must allow the common shared directory plus
   app-private and explicitly granted Android roots. Deletion must still reject
   each root itself. Copies from SAF are independent, not live sync.

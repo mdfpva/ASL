@@ -110,7 +110,9 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 - **Android storage**: each named Linux installation gets its own app-private
   fallback directory mounted at `/mnt/android_storage`, `/storage`, and the
   `~/storage` shortcut. Migrated legacy catalog installations retain their
-  historical app-private storage directory. In Standard, Android's special
+  historical app-private storage directory. Existing files from that legacy
+  directory are copied once to `ASL Shared/Legacy ASL storage`, without
+  removing the originals. In Standard, Android's special
   all-files grant is app-wide (Android does not grant it to individual Linux
   guests), but the shared-storage bind is opt-in per installation in Distro
   Store and disabled by default. Restart that installation's terminal after
@@ -120,7 +122,9 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   installation at `/shared` and `~/shared`, independent of Android storage
   permissions. It is separate from each installation's `/storage` and
   `~/storage`, and is visible in ASL Files as **ASL Shared · all Linux
-  installations**.
+  installations**. Existing files in the former shared ASL storage are copied
+  into `Legacy ASL storage` on first browse; the source is retained so old
+  distro storage mounts keep working.
 - **Interactive terminal**: JNI PTY shim (`app/src/main/cpp/pty_shim.c`),
   `TerminalSession` on `Dispatchers.IO`, and `TerminalEmulator` (cursor grid,
   2,000-line scrollback, alternate screen `?1049h/l`, scroll regions, line and
@@ -193,10 +197,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   requests exclusion from device transfers. Export important files before
   uninstalling or switching phones.
 - **File exchange:** use **ASL Shared · all Linux installations** for files
-  shared between Linux instances. Use **Linux storage · _installation name_**
-  for that instance's `/storage` and `~/storage`; it may be private app storage
-  or Android shared storage if enabled for that instance. Android roots and
-  user-selected folders have separate labels in the explorer.
+  shared between Linux instances. In each terminal, `/storage` and `~/storage`
+  are that installation's private app storage or Android shared storage if
+  enabled for that instance. ASL Files lists each Linux root once rather than
+  duplicating it with a separate per-instance storage row; Android roots and
+  selected SAF folders are listed separately.
   Copies are independent; live mounts and APK installation are unavailable
   in the Play flavor.
 - **Terminal:** use **Start session** after stopping a visible session.

@@ -42,14 +42,7 @@ class ExplorerHomeViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = withContext(Dispatchers.IO) {
                 val distros = container.distroRepository.installedDistros()
-                val distroStorageRoots = distros.map { distro ->
-                    PhoneStorageRoot(
-                        uri = Uri.fromFile(container.storageDirectoryForInstance(distro.id)).toString(),
-                        name = "Linux storage · ${distro.displayName}",
-                        isDistroStorage = true,
-                    )
-                }
-                distros to (container.phoneStorageRepository.grantedRoots() + distroStorageRoots)
+                distros to container.phoneStorageRepository.grantedRoots()
             }
             _uiState.update {
                 it.copy(

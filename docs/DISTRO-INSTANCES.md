@@ -42,7 +42,11 @@ and unique within a distro family (case-insensitive).
 - `filesDir/shared` is always mounted in every Linux installation at `/shared`
   and linked as `~/shared`. It is independent of Android permissions and each
   instance's `/storage`. ASL Files labels it **ASL Shared · all Linux
-  installations**; per-instance roots are labeled **Linux storage · <name>**.
+  installations** and does not add duplicate top-level rows for per-instance
+  storage; each distro root is already listed separately. On first file-browser
+  load, legacy shared app-private files are copied to `shared/Legacy ASL
+  storage`; the source is preserved, and the per-instance `instances/` subtree
+  is excluded.
 - Existing catalog-ID routes and PRoot binds continue to refer to migrated
   legacy installations.
 
@@ -51,12 +55,12 @@ renames, same-family independent rootfs installs, parallel archive isolation,
 and per-instance deletion safety. Manual Android checks are still required
 before calling the feature fully verified.
 
-On 2027-01-02 the Standard unit suite completed with 157 tests, 0 failures,
+On 2027-01-02 the Standard unit suite completed with 159 tests, 0 failures,
 0 errors, and 1 optional offline-archive test skipped because its cache was not
-configured. `lintStandardDebug` completed with 0 errors and 41 warnings. The
+configured. `lintStandardDebug` completed with 0 errors and 42 warnings. The
 Standard debug APK is available at
 `/sdcard/Download/asl-multi-instance-test-debug.apk`
-(SHA-256 `734bf45d8ca388e654b329d636f0512c0e33750397af0326416c0c99f2871a9d`).
+(SHA-256 `b6ff2f0ad694cee0434c5122653dfd82b32ae19363b1dc226825a6f557f8bd78`).
 No ADB device was attached, so UI, terminal, notification, storage and upgrade
 behavior still need on-device verification.
 
@@ -102,7 +106,8 @@ running sessions.
 7. In each installed distro, create a different named file under `~/shared`,
    then verify every distro can see all of them at `/shared` and `~/shared`.
    In ASL Files, confirm **ASL Shared · all Linux installations** shows those
-   files and **Linux storage · <name>** opens the correct instance's storage.
+   files. Confirm the distro roots remain listed only once by their installation
+   names, and legacy files are available under `ASL Shared/Legacy ASL storage`.
 8. Restart ASL and confirm names, shared files, per-instance storage settings,
    and selected-folder binds remain associated correctly.
 

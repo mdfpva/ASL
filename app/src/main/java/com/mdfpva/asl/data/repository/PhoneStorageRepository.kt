@@ -21,7 +21,6 @@ data class PhoneStorageRoot(
     val name: String,
     val isAppStorage: Boolean = false,
     val isSharedByAllDistros: Boolean = false,
-    val isDistroStorage: Boolean = false,
 )
 
 data class PhoneStorageEntry(
@@ -47,10 +46,12 @@ class PhoneStorageRepository(context: Context) {
     private val legacyStorageDirectory: File
         get() = appContext.getExternalFilesDir(null) ?: File(appContext.filesDir, "android_storage")
 
-    fun grantedRoots(): List<PhoneStorageRoot> = storedUris()
-        .mapNotNull { uriString -> rootInfo(uriString) }
-        .sortedBy { it.name.lowercase() }
-        .let { roots ->
+    fun grantedRoots(): List<PhoneStorageRoot> {
+        val legacyCopied = copyLegacyStorageIntoShared()
+        return storedUris()
+            .mapNotNull { uriString -> rootInfo(uriString) }
+            .sortedBy { it.name.lowercase() }
+            .let { roots ->
             val shared = if (sharedDirectory.isDirectory || sharedDirectory.mkdirs()) {
                 PhoneStorageRoot(
                     uri = sharedStorageUri(sharedDirectory),
@@ -60,9 +61,9 @@ class PhoneStorageRepository(context: Context) {
             } else {
                 null
             }
-            val appStorage = PhoneStorageRoot(
+            val appStorage = if (legacyCopied) null else PhoneStorageRoot(
                 uri = sharedStorageUri(legacyStorageDirectory),
-                name = "ASL legacy storage",
+                name = "Legacy ASL storage · existing data",
                 isAppStorage = true,
             )
             val androidRoots = if (hasAllFilesAccess()) {
@@ -74,6 +75,18 @@ class PhoneStorageRepository(context: Context) {
             }
             listOfNotNull(shared, appStorage) + androidRoots + roots
         }
+    }
+
+    /**
+     * Copies the old shared app-private storage into ASL Shared exactly once.
+     * The old directory is intentionally retained for existing distro mounts.
+     */
+    private fun copyLegacyStorageIntoShared(): Boolean {
+        if (preferences.getBoolean(KEY_LEGACY_SHARED_MIGRATED, false)) return true
+        val copied = LegacyStorageMigration(legacyStorageDirectory, sharedDirectory).copy()
+        if (!copied) return false
+        return preferences.edit().putBoolean(KEY_LEGACY_SHARED_MIGRATED, true).commit()
+    }
 
     fun addTree(uri: Uri): Result<PhoneStorageRoot> = runCatching {
         val root = DocumentFile.fromTreeUri(appContext, uri)
@@ -223,7 +236,11 @@ class PhoneStorageRepository(context: Context) {
                 )
             }
             if (root == legacyStorageDirectory.canonicalFile) {
-                return@runCatching PhoneStorageRoot(uriString, "ASL legacy storage", isAppStorage = true)
+                return@runCatching PhoneStorageRoot(
+                    uriString,
+                    "Legacy ASL storage · existing data",
+                    isAppStorage = true,
+                )
             }
             return@runCatching PhoneStorageRoot(uriString, sharedStorageName(root))
         }
@@ -377,6 +394,7 @@ class PhoneStorageRepository(context: Context) {
     companion object {
         private const val PREFERENCES_NAME = "phone_storage_access"
         private const val KEY_GRANTED_URIS = "granted_tree_uris"
+        private const val KEY_LEGACY_SHARED_MIGRATED = "legacy_storage_copied_to_shared"
         private const val MAX_PREVIEW_BYTES = 256 * 1024
         private const val FILE_URI_PREFIX = "file://"
     }
