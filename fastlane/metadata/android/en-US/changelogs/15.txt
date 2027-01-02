@@ -1,0 +1,3 @@
+• Share files between Linux installations with the always-available ASL Shared folder.
+• Copy existing legacy ASL storage files into ASL Shared without deleting the originals.
+• Distinguish shared, per-installation, and Android storage more clearly in ASL Files.

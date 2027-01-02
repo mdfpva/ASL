@@ -22,13 +22,16 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 
 ## Status
 
-- Release: **v0.6.3** (versionCode 14, versionName `0.6.3`).
+- Release: **v0.6.4** (versionCode 15, versionName `0.6.4`).
 - **Fit width** targets 120 columns. Pinch to zoom from 15% to 250%.
   Restarting the terminal reuses recognized idle prompt lines. Both flavors
   support `htop` on Android devices that restrict `/proc/stat` and keep
   package configuration interactive on minimal Debian and Ubuntu systems.
 - Restart stopped terminal sessions, keep the prompt after Clear, and exchange
   files between instances through **ASL Shared** or Android folders.
+- **v0.6.4:** add an always-available folder shared by Linux installations,
+  safely copy legacy ASL storage into it, and simplify the storage list in
+  ASL Files.
 - Highlights since v0.6.0: all bundled native libraries and compatibility
   shims are compiled from checked-in sources at build time (no prebuilt ELF
   files), and the build is split into `standard` (GitHub/F-Droid) and `play`

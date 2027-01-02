@@ -32,10 +32,9 @@ Both flavors share `applicationId = "com.mdfpva.asl"`, `INTERNET`,
 
 ## GitHub Releases
 
-Pushing a version tag (`v*`) runs unit tests for both flavors, builds a signed
-`standard` release APK and a signed `play` release AAB, verifies their
-signatures, and publishes both artifacts with a `SHA256SUMS` file on the GitHub
-Release. The `play` AAB is intended for upload to Google Play Console.
+Pushing a version tag (`v*`) runs unit tests for both flavors, builds and
+verifies a signed `standard` release APK, and publishes it with a `SHA256SUMS`
+file on the GitHub Release. The Play flavor is not published by this workflow.
 
 ### One-time signing setup
 
@@ -103,7 +102,7 @@ To publish a release after the secrets are configured:
 
 ```sh
 # Use the versionName without a leading "v" after updating app/build.gradle.kts.
-NEXT_VERSION=0.6.3
+NEXT_VERSION=0.6.4
 git push origin main
 git tag -a "v$NEXT_VERSION" -m "ASL v$NEXT_VERSION"
 git push origin "v$NEXT_VERSION"
