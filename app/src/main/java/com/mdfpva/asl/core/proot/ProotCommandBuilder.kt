@@ -14,7 +14,7 @@ class ProotCommandBuilder(
     private val nativeLibraryDir: File,
     private val androidStorageDir: File = File(filesDir, "android_storage"),
     private val additionalBinds: (String) -> List<Pair<String, String>> = { emptyList() },
-    private val androidStorageDirectory: () -> File = { androidStorageDir },
+    private val androidStorageDirectory: (instanceId: String) -> File = { androidStorageDir },
 ) {
     val prootBinary: File get() = File(nativeLibraryDir, PROOT_LIBRARY)
     val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
@@ -89,7 +89,7 @@ class ProotCommandBuilder(
      * by `RootfsExtractor.prepareRootfs`.
      */
     fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> {
-        val storageDirectory = androidStorageDirectory()
+        val storageDirectory = androidStorageDirectory(rootfsDir.name)
         if (!storageDirectory.exists()) storageDirectory.mkdirs()
         val args = mutableListOf(
             prootBinary.absolutePath,
@@ -98,6 +98,7 @@ class ProotCommandBuilder(
             "-b", "/proc",
             "-b", "/sys",
             "-b", "${storageDirectory.absolutePath}:$GUEST_STORAGE_DIR",
+            "-b", "${storageDirectory.absolutePath}:/storage",
             "-w", workDir,
             "-0",
         )

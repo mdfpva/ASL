@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.mdfpva.asl.data.repository.DistroStorageAccessRepository
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.model.InstallState
@@ -36,11 +37,15 @@ data class DistroStoreUiState(
     val items: List<DistroItem> = emptyList(),
     val error: String? = null,
     val isLoading: Boolean = true,
+    val sharedStorageSupported: Boolean = false,
+    val sharedStoragePermissionGranted: Boolean = false,
+    val sharedStorageEnabledIds: Set<String> = emptySet(),
 )
 
 class DistroStoreViewModel(
     private val repository: DistroRepository,
     distros: List<Distro> = DistroCatalog.all,
+    private val storageAccess: DistroStorageAccessRepository? = null,
     private val beforeDeleteInstance: suspend (String) -> Unit = {},
     private val onInstanceDeleted: (String) -> Unit = {},
 ) : ViewModel() {
@@ -61,9 +66,9 @@ class DistroStoreViewModel(
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val items = withContext(Dispatchers.IO) {
+            val refreshed = withContext(Dispatchers.IO) {
                 val definitions = _uiState.value.definitions.associateBy { it.id }
-                repository.instances().mapNotNull { instance ->
+                val items = repository.instances().mapNotNull { instance ->
                     definitions[instance.definitionId]?.let { definition ->
                         DistroItem(
                             distro = instance.asDistro(definition),
@@ -75,8 +80,45 @@ class DistroStoreViewModel(
                         )
                     }
                 }
+                Triple(
+                    items,
+                    storageAccess?.isSharedStorageSupported() == true,
+                    storageAccess?.hasSystemSharedStoragePermission() == true,
+                )
             }
-            _uiState.update { it.copy(items = items, error = null, isLoading = false) }
+            val enabledIds = refreshed.first.asSequence()
+                .map { it.distro.id }
+                .filter { storageAccess?.isSharedStorageEnabled(it) == true }
+                .toSet()
+            _uiState.update {
+                it.copy(
+                    items = refreshed.first,
+                    error = null,
+                    isLoading = false,
+                    sharedStorageSupported = refreshed.second,
+                    sharedStoragePermissionGranted = refreshed.third,
+                    sharedStorageEnabledIds = enabledIds,
+                )
+            }
+        }
+    }
+
+    fun onSetSharedStorageEnabled(instanceId: String, enabled: Boolean) {
+        val access = storageAccess ?: return
+        if (enabled && !access.hasSystemSharedStoragePermission()) {
+            showError("First allow Android shared-storage access in ASL Files.")
+            return
+        }
+        access.setSharedStorageEnabled(instanceId, enabled)
+        _uiState.update { state ->
+            state.copy(
+                sharedStorageEnabledIds = if (enabled) {
+                    state.sharedStorageEnabledIds + instanceId
+                } else {
+                    state.sharedStorageEnabledIds - instanceId
+                },
+                error = null,
+            )
         }
     }
 
@@ -225,12 +267,14 @@ class DistroStoreViewModel(
     companion object {
         fun factory(
             repository: DistroRepository,
+            storageAccess: DistroStorageAccessRepository? = null,
             beforeDeleteInstance: suspend (String) -> Unit = {},
             onInstanceDeleted: (String) -> Unit = {},
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 DistroStoreViewModel(
                     repository = repository,
+                    storageAccess = storageAccess,
                     beforeDeleteInstance = beforeDeleteInstance,
                     onInstanceDeleted = onInstanceDeleted,
                 )

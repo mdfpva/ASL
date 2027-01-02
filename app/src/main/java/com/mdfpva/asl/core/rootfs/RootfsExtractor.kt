@@ -128,7 +128,7 @@ class RootfsExtractor(
             throw IOException("The distribution root filesystem is unavailable.")
         }
         chmod(rootfsDir, 0b111_101_101)
-        listOf("root", "tmp", "dev", "dev/shm", "proc", "sys", "mnt/android_storage", "etc")
+        listOf("root", "tmp", "dev", "dev/shm", "proc", "sys", "mnt/android_storage", "storage", "etc")
             .forEach { relative ->
                 val dir = File(rootfsDir, relative)
                 ensureSafeParentDirs(rootfsDir, "$relative/.")

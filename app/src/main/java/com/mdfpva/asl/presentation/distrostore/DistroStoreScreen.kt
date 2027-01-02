@@ -1,5 +1,11 @@
 package com.mdfpva.asl.presentation.distrostore
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -62,6 +69,8 @@ fun DistroStoreScreen(
     onOpenTerminalClick: (String) -> Unit,
     onRenameInstance: (instanceId: String, name: String) -> Unit,
     onUninstallClick: (String) -> Unit,
+    onSetSharedStorageEnabled: (instanceId: String, enabled: Boolean) -> Unit = { _, _ -> },
+    onRefresh: () -> Unit = {},
     onBrowseFilesClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -72,6 +81,11 @@ fun DistroStoreScreen(
     var renameName by rememberSaveable { mutableStateOf("") }
     var showLegalNotices by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val sharedStorageSettings = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+        onResult = { onRefresh() },
+    )
 
     Scaffold(
         modifier = modifier,
@@ -157,6 +171,23 @@ fun DistroStoreScreen(
                     onRenameClick = {
                         pendingRenameId = item.distro.id
                         renameName = item.distro.displayName
+                    },
+                    sharedStorageSupported = uiState.sharedStorageSupported,
+                    sharedStoragePermissionGranted = uiState.sharedStoragePermissionGranted,
+                    sharedStorageEnabled = item.distro.id in uiState.sharedStorageEnabledIds,
+                    onSetSharedStorageEnabled = { enabled ->
+                        if (enabled && !uiState.sharedStoragePermissionGranted) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                sharedStorageSettings.launch(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }
+                        } else {
+                            onSetSharedStorageEnabled(item.distro.id, enabled)
+                        }
                     },
                 )
             }
@@ -358,6 +389,10 @@ private fun DistroCard(
     onUninstallClick: () -> Unit,
     onBrowseFilesClick: () -> Unit,
     onRenameClick: () -> Unit,
+    sharedStorageSupported: Boolean,
+    sharedStoragePermissionGranted: Boolean,
+    sharedStorageEnabled: Boolean,
+    onSetSharedStorageEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val distro = item.distro
@@ -394,6 +429,36 @@ private fun DistroCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (sharedStorageSupported) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Expose Android storage to this Linux installation")
+                        Text(
+                            text = when {
+                                sharedStorageEnabled && sharedStoragePermissionGranted ->
+                                    "Enabled at ~/storage; restart its terminal to apply."
+                                sharedStorageEnabled ->
+                                    "Android permission is currently unavailable."
+                                sharedStoragePermissionGranted ->
+                                    "This setting affects only this installation."
+                                else ->
+                                    "Android first requires ASL shared-storage access."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = sharedStorageEnabled,
+                        onCheckedChange = onSetSharedStorageEnabled,
+                    )
+                }
+            }
 
             when (state) {
                 is InstallState.Downloading -> {

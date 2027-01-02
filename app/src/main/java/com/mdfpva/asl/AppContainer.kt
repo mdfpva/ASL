@@ -10,6 +10,7 @@ import com.mdfpva.asl.core.terminal.TerminalHistoryStore
 import com.mdfpva.asl.data.repository.FileDistroRepository
 import com.mdfpva.asl.data.repository.ExplorerFileOperations
 import com.mdfpva.asl.data.repository.DistroFolderMountRepository
+import com.mdfpva.asl.data.repository.DistroStorageAccessRepository
 import com.mdfpva.asl.data.repository.PhoneStorageRepository
 import com.mdfpva.asl.domain.repository.DistroRepository
 import java.io.File
@@ -66,14 +67,18 @@ class AppContainer(context: Context) {
                 distroFolderMountRepository.forDistro(distroId)
                     .map { it.hostDirectory to it.guestDirectory }
             },
-            androidStorageDirectory = {
-                if (appContext.resources.getBoolean(R.bool.feature_all_files_access) &&
+            androidStorageDirectory = { instanceId ->
+                if (distroStorageAccessRepository.isSharedStorageEnabled(instanceId) &&
+                    appContext.resources.getBoolean(R.bool.feature_all_files_access) &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                     Environment.isExternalStorageManager()
                 ) {
                     Environment.getExternalStorageDirectory()
                 } else {
-                    androidStorageDir
+                    distroStorageAccessRepository.privateStorageDirectory(
+                        instanceId,
+                        androidStorageDir,
+                    )
                 }
             },
         )
@@ -106,5 +111,9 @@ class AppContainer(context: Context) {
 
     val distroFolderMountRepository: DistroFolderMountRepository by lazy {
         DistroFolderMountRepository(appContext, distroRepository)
+    }
+
+    val distroStorageAccessRepository: DistroStorageAccessRepository by lazy {
+        DistroStorageAccessRepository(appContext)
     }
 }

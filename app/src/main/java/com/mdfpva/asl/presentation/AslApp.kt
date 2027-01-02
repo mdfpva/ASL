@@ -164,13 +164,17 @@ fun AslApp(
             val storeViewModel: DistroStoreViewModel = viewModel(
                 factory = DistroStoreViewModel.factory(
                     repository = container.distroRepository,
+                    storageAccess = container.distroStorageAccessRepository,
                     beforeDeleteInstance = { instanceId ->
                         TerminalBackgroundService.stopSessionForDeletion(
                             context.applicationContext,
                             instanceId,
                         )
                     },
-                    onInstanceDeleted = container.distroFolderMountRepository::removeForDistro,
+                    onInstanceDeleted = { instanceId ->
+                        container.distroFolderMountRepository.removeForDistro(instanceId)
+                        container.distroStorageAccessRepository.removeForInstance(instanceId)
+                    },
                 ),
             )
             val uiState by storeViewModel.uiState.collectAsStateWithLifecycle()
@@ -194,6 +198,8 @@ fun AslApp(
                 },
                 onRenameInstance = storeViewModel::onRenameInstance,
                 onUninstallClick = storeViewModel::onDeleteInstance,
+                onSetSharedStorageEnabled = storeViewModel::onSetSharedStorageEnabled,
+                onRefresh = storeViewModel::refresh,
                 onBrowseFilesClick = { distroId ->
                     navController.navigate(Routes.files(distroId)) { launchSingleTop = true }
                 },

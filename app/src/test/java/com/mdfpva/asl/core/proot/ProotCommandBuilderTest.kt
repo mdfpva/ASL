@@ -35,6 +35,7 @@ class ProotCommandBuilderTest {
         val index = cmd.indexOf(mount)
         assertTrue("Missing bind mount: $cmd", index > 0)
         assertEquals("-b", cmd[index - 1])
+        assertTrue(cmd.contains("${storage.absolutePath}:/storage"))
         assertTrue(storage.isDirectory)
     }
 
@@ -82,6 +83,26 @@ class ProotCommandBuilderTest {
         assertTrue(configured.baseArguments(rootfs).contains("${privateStorage.absolutePath}:/mnt/android_storage"))
         selected = sharedStorage
         assertTrue(configured.baseArguments(rootfs).contains("${sharedStorage.absolutePath}:/mnt/android_storage"))
+    }
+
+    @Test
+    fun `selects Android storage independently for each rootfs instance`() {
+        val alpineA = File(filesDir, "distros/alpine-a")
+        val alpineB = File(filesDir, "distros/alpine-b")
+        val publicStorage = File(filesDir, "shared")
+        val privateStorage = File(filesDir, "private/alpine-b")
+        val configured = ProotCommandBuilder(
+            filesDir,
+            nativeDir,
+            androidStorageDirectory = { instanceId ->
+                if (instanceId == "alpine-a") publicStorage else privateStorage
+            },
+        )
+
+        assertTrue(configured.baseArguments(alpineA).contains("${publicStorage.absolutePath}:/mnt/android_storage"))
+        assertTrue(configured.baseArguments(alpineA).contains("${publicStorage.absolutePath}:/storage"))
+        assertTrue(configured.baseArguments(alpineB).contains("${privateStorage.absolutePath}:/mnt/android_storage"))
+        assertTrue(configured.baseArguments(alpineB).contains("${privateStorage.absolutePath}:/storage"))
     }
 
     @Test

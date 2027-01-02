@@ -26,9 +26,9 @@ ASL is a native Android app for choosing and running Linux distributions
 - Multiple named distro instances are implemented end to end in Standard:
   Distro Store create/install/rename/delete, independent rootfs and download
   paths, Explorer, terminal, notifications and mounts all use stable instance
-  IDs. Legacy catalog-ID installs are registered in place. 153 Standard tests
+  IDs. Legacy catalog-ID installs are registered in place. 155 Standard tests
   pass (one optional offline-archive test skipped); lint reports 0 errors and
-  38 warnings. A debug APK is available for manual Android verification. See
+  41 warnings. A debug APK is available for manual Android verification. See
   `docs/DISTRO-INSTANCES.md`. Do not bump a version or publish without approval.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.

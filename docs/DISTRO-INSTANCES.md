@@ -30,6 +30,15 @@ and unique within a distro family (case-insensitive).
 - Distro Store supports naming, installing, opening, renaming and deleting each
   instance independently. Explorer, terminal routes, notifications, shared
   storage mounts and file operations resolve stable instance IDs.
+- Terminal environments expose `ASL_DISTRO_INSTANCE_ID`,
+  `ASL_DISTRO_DEFINITION_ID`, and `ASL_DISTRO_ROOTFS` for installation
+  diagnostics. Each PRoot command uses its instance's rootfs path.
+- Standard's Android all-files grant is application-wide by Android design.
+  The Distro Store provides a separate, opt-in shared-storage bind per Linux
+  instance; new instances default to isolated app-private storage. The host
+  settings link uses the actual app package name so debug and release open
+  their own permission page. Both `/storage` and `~/storage` point to the
+  instance's selected storage bind.
 - Existing catalog-ID routes and PRoot binds continue to refer to migrated
   legacy installations.
 
@@ -38,12 +47,12 @@ renames, same-family independent rootfs installs, parallel archive isolation,
 and per-instance deletion safety. Manual Android checks are still required
 before calling the feature fully verified.
 
-On 2027-01-02 the Standard unit suite completed with 153 tests, 0 failures,
+On 2027-01-02 the Standard unit suite completed with 155 tests, 0 failures,
 0 errors, and 1 optional offline-archive test skipped because its cache was not
-configured. `lintStandardDebug` completed with 0 errors and 38 warnings. The
+configured. `lintStandardDebug` completed with 0 errors and 41 warnings. The
 Standard debug APK is available at
-`/sdcard/Download/ASL-test/asl-multi-instance-test-debug.apk`
-(SHA-256 `76f20e100533e203df6360a68c77ef1741a52e79056fa536cfddb900e57afdd4`).
+`/sdcard/Download/asl-multi-instance-test-debug.apk`
+(SHA-256 `66abe85a78aacd934f2603ecfd78768dff88fc51cbce5b618bd2f292cfe01b05`).
 No ADB device was attached, so UI, terminal, notification, storage and upgrade
 behavior still need on-device verification.
 
@@ -59,11 +68,28 @@ running sessions.
    test and must be checked again during a same-signature Standard upgrade.
 2. Create two Alpine instances with different names and one Debian instance.
 3. Open each terminal, install a package in only one Alpine, and confirm the
-   other Alpine is unchanged.
+   other Alpine is unchanged. Record the following output in both Alpine
+   terminals if package state looks shared. `ASL_DISTRO_INSTANCE_ID` and
+   `ASL_DISTRO_ROOTFS` must differ:
+
+   ```sh
+   printf 'instance=%s\nfamily=%s\nrootfs=%s\n' \
+     "$ASL_DISTRO_INSTANCE_ID" "$ASL_DISTRO_DEFINITION_ID" "$ASL_DISTRO_ROOTFS"
+   if apk info -e tree >/dev/null 2>&1; then
+     echo "tree is installed in this rootfs"
+   else
+     echo "tree is not installed in this rootfs"
+   fi
+   ```
+
+   Do not uninstall packages or remove rootfs files as part of this diagnostic.
 4. Create a file in each instance and verify the Explorer opens the matching
    rootfs. Rename an instance and confirm its files and shell still open.
 5. Enable background mode for two instances and verify notifications identify
    and stop the correct session independently.
 6. Delete one instance and confirm the other Alpine and Debian remain intact.
 7. Restart ASL and confirm names, installations, and selected-folder binds
-   remain associated with the same stable IDs.
+   remain associated with the same stable IDs. Enable Android shared storage
+   for only one installation, restart its terminal, and confirm `/storage` and
+   `~/storage` expose shared storage only there; leave it off for the other
+   instance and confirm that instance remains on its private storage.

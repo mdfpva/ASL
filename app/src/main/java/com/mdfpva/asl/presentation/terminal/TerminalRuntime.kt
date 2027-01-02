@@ -78,7 +78,14 @@ class TerminalRuntime(
                 val builder = container.prootCommandBuilder
                 val newSession = TerminalSession(
                     argv = builder.buildInteractiveCommand(rootfsDir).toTypedArray(),
-                    environment = builder.buildEnvironment(builder.interactiveEnvironment(rootfsDir))
+                    environment = builder.buildEnvironment(
+                        builder.interactiveEnvironment(rootfsDir) +
+                            mapOf(
+                                "ASL_DISTRO_INSTANCE_ID" to distro.id,
+                                "ASL_DISTRO_DEFINITION_ID" to distro.definitionId,
+                                "ASL_DISTRO_ROOTFS" to rootfsDir.absolutePath,
+                            ),
+                    )
                         .map { (key, value) -> "$key=$value" }
                         .toTypedArray(),
                     workingDir = container.filesDir.absolutePath,

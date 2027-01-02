@@ -35,6 +35,17 @@ class TerminalRuntimeRegistryTest {
     }
 
     @Test
+    fun `keeps separate runtimes for same-family instance IDs`() {
+        val registry = TerminalRuntimeRegistry<Any> { Any() }
+        val first = registry.getOrCreate("alpine-instance-a")
+        val second = registry.getOrCreate("alpine-instance-b")
+
+        assertNotSame(first, second)
+        assertSame(first, registry["alpine-instance-a"])
+        assertSame(second, registry["alpine-instance-b"])
+    }
+
+    @Test
     fun `assigns distinct notification ids to catalog distros`() {
         val slots = TerminalNotificationSlots()
         val ids = DistroCatalog.all.map { slots.notificationId(it.id) }

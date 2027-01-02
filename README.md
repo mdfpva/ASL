@@ -107,12 +107,15 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   distro. Only processes visible to ASL are listed. CPU bars estimate activity
   from per-core idle counters and may stay at zero if Android hides those
   counters. See [PRoot compatibility notes](third_party/proot/README.md).
-- **Android storage**: the app's private external-files directory
-  (`Android/data/com.mdfpva.asl/files`, via `getExternalFilesDir`) is mounted at
-  `/mnt/android_storage` in every distro with a `~/storage` shortcut. When the
-  user explicitly grants Android's all-files access, shared storage is used for
-  this mount instead and persistent user-selected PRoot bind mounts become
-  available.
+- **Android storage**: each named Linux installation gets its own app-private
+  fallback directory mounted at `/mnt/android_storage`, `/storage`, and the
+  `~/storage` shortcut. Migrated legacy catalog installations retain their
+  historical app-private storage directory. In Standard, Android's special
+  all-files grant is app-wide (Android does not grant it to individual Linux
+  guests), but the shared-storage bind is opt-in per installation in Distro
+  Store and disabled by default. Restart that installation's terminal after
+  changing the bind. Persistent selected-folder PRoot binds are also
+  instance-specific.
 - **Interactive terminal**: JNI PTY shim (`app/src/main/cpp/pty_shim.c`),
   `TerminalSession` on `Dispatchers.IO`, and `TerminalEmulator` (cursor grid,
   2,000-line scrollback, alternate screen `?1049h/l`, scroll regions, line and
@@ -162,10 +165,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   - Browse distro and SAF folder contents; preview text/images safely; create
     folders; rename, delete, recursive copy/cut/paste; open files with external
     apps/editors through a `FileProvider` and refresh the preview on return.
-  - Optional all-files access enables shared-storage browsing and real-path
-    persistent PRoot bind mounts into empty non-system distro folders; new
-    mounts require restarting the terminal. SAF-only folders cannot be live
-    PRoot bind sources.
+  - Optional all-files access enables shared-storage browsing. The Distro Store
+    then lets users expose shared storage to each Linux installation separately.
+    Real-path persistent PRoot folder binds are also instance-specific and
+    require restarting that terminal. SAF-only folders cannot be live PRoot
+    bind sources.
   - APKs can be handed to Android's system package installer from the explorer.
 - Compose UI in English with explicit high-contrast Material 3 dark/light
   schemes: Distro Store states `NotInstalled`, `Downloading`, `Verifying`,
@@ -184,7 +188,7 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   requests exclusion from device transfers. Export important files before
   uninstalling or switching phones.
 - **File exchange:** without all-files access, open **ASL storage** in the
-  explorer to access `~/storage` across distributions. Copy and paste files
+  explorer to access each installation's app-private `~/storage` directory. Copy and paste files
   between that folder and Android folders selected in the system picker.
   Copies are independent; live mounts and APK installation are unavailable
   in the Play flavor.

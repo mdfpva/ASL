@@ -58,8 +58,9 @@ fun ExplorerHomeScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val allFilesAccessSupported = LocalContext.current.resources.getBoolean(
+    val allFilesAccessSupported = context.resources.getBoolean(
         R.bool.feature_all_files_access,
     )
     DisposableEffect(lifecycleOwner, onRefresh) {
@@ -168,7 +169,7 @@ fun ExplorerHomeScreen(
                                         allFilesSettings.launch(
                                             Intent(
                                                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                                Uri.parse("package:com.mdfpva.asl"),
+                                                Uri.parse("package:${context.packageName}"),
                                             ),
                                         )
                                     }
