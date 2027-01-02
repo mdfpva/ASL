@@ -6,7 +6,6 @@ import android.os.Environment
 import android.os.Build
 import android.os.storage.StorageManager
 import com.mdfpva.asl.R
-import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import java.io.File
 import java.io.IOException
@@ -44,7 +43,8 @@ class DistroFolderMountRepository(
 
     @Synchronized
     fun add(distroId: String, androidUri: String, guestPath: String): Result<DistroFolderMount> = runCatching {
-        val distro = DistroCatalog.byId(distroId) ?: throw IOException("Unknown Linux distribution.")
+        val distro = distros.distroForInstance(distroId)
+            ?: throw IOException("Unknown Linux installation.")
         if (!distros.isInstalled(distro)) throw IOException("Install this distribution before linking a folder.")
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !Environment.isExternalStorageManager()) {
             throw IOException("Enable shared-storage access before creating a live folder link.")
@@ -89,6 +89,15 @@ class DistroFolderMountRepository(
     @Synchronized
     fun remove(mount: DistroFolderMount) {
         preferences.edit().remove("${mount.distroId}|${mount.guestDirectory}").apply()
+    }
+
+    @Synchronized
+    fun removeForDistro(distroId: String) {
+        val editor = preferences.edit()
+        preferences.all.keys
+            .filter { it.startsWith("$distroId|") }
+            .forEach(editor::remove)
+        editor.apply()
     }
 
     private fun normalizeGuestPath(path: String): String {

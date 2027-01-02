@@ -16,11 +16,20 @@ ASL is a native Android app for choosing and running Linux distributions
   tests; debug builds and Play lint passed (0 errors, 36 warnings). Isolated
   archive lifecycle tests ran, and the user reported passing the manual
   4 KB-device checklist. The user confirmed Android file copy/paste, rename,
-  cut/paste and deletion of test folders work. Google Play Support confirmed
-  the current PRoot/external Linux code model is not allowed as-is; see
-  `docs/PLAY.md` for the decision needed. See `docs/AUDIT-0.6.4.md` for
-  remaining technical checks.
-  This does not authorize a version bump, push, signing or publication.
+  cut/paste and deletion of test folders work. The v0.6.4 audit is complete;
+  its remaining device gaps are runtime testing on 16 KB hardware and SAF
+  symlink behavior. See `docs/AUDIT-0.6.4.md`.
+  On 2027-01-01 the user chose to prioritize `standard` as the full local
+  Linux product: keep PRoot and its package-manager workflow, and do not let
+  Play constraints weaken or delay Standard. This does not authorize a version
+  bump, push, signing or publication.
+- Multiple named distro instances are implemented end to end in Standard:
+  Distro Store create/install/rename/delete, independent rootfs and download
+  paths, Explorer, terminal, notifications and mounts all use stable instance
+  IDs. Legacy catalog-ID installs are registered in place. 153 Standard tests
+  pass (one optional offline-archive test skipped); lint reports 0 errors and
+  38 warnings. A debug APK is available for manual Android verification. See
+  `docs/DISTRO-INSTANCES.md`. Do not bump a version or publish without approval.
 - Both flavors include PRoot compatibility for restricted Android process
   statistics, Fit width, Reset zoom and a 15%–250% manual zoom range.
 - Fresh shell startup reuses the saved idle prompt line. Keep
@@ -45,10 +54,10 @@ ASL is a native Android app for choosing and running Linux distributions
   was closed as `too-young` on 2026-12-29. Reassess from 2027-06-26 if
   public development remains active.
 - Google Play Console developer account verified (user confirmed, 2026-12-31).
-  ASL app created. The user confirmed submission of the Play policy support
-  request on 2026-12-31. A specialist response is pending; the quoted
-  response time is two business days. The automated recommendation flagged
-  both native rootfs downloads and subsequent package installs as risks.
+  ASL app created. Specialist guidance received on 2027-01-01 says the current
+  PRoot/rootfs/package-download design is not eligible as-is. The user chose
+  to continue Standard development; Play architecture investigation is parked
+  and must not block Standard. Do not upload the current Play build.
   Step 4: the 2026-12-31 dashboard shows `com.mdfpva.asl`, no remaining
   setup checklist and closed testing unlocked. Country selection complete,
   exact territories unconfirmed. On 2027-01-01 the user reported saving
@@ -63,8 +72,8 @@ ASL is a native Android app for choosing and running Linux distributions
   expose individual answers. Verify saved declarations, especially Data
   safety (No in draft), Families requirements for the 13+ audience, AI
   asset labels, category and contacts before submission. See `docs/PLAY.md`.
-  Account verification does not establish app approval. Keep the AAB on hold
-  pending clarification and explicit upload authorization.
+  Account verification does not establish app approval. Keep the AAB on hold;
+  no upload or testing-track distribution is authorized.
 - Release v0.6.2: both flavors filter native libraries to
   `arm64-v8a`, disable Android backup and exclude private data from device
   transfer. Distro Store → Privacy policy reads a bundled copy of
@@ -268,12 +277,17 @@ proot \
 
 ### Distro Store and rootfs
 
+- A catalog definition describes a distro family; an instance ID identifies
+  one user-named rootfs. Use only instance IDs for filesystem paths, staging,
+  locks, routes, mounts, terminal history, background sessions and notifications.
+- Multiple instances of the same family must use independent archive, staging,
+  rootfs and marker paths, including during simultaneous installs.
 - Keep valid earlier installs usable across catalog changes. A version
   marker records the downloaded image. Never delete existing distro data
   on install, retry, cancellation or failed validation. Offer file recovery
   and confirmed deletion for incomplete installations.
-- Serialize install, prepare and uninstall per distro. Extract into a fresh
-  `downloads/<id>.installing` directory, validate and prepare there, then
+- Serialize install, prepare and uninstall per instance. Extract into a fresh
+  instance-specific `downloads/<id>.installing` directory, validate and prepare there, then
   move it into place. Only discard staging data. Tree deletion must not
   follow symlinks. Do not treat failed listings as empty folders on cut.
 - Preserve existing DNS, hosts and custom preload entries on reopen.
@@ -515,11 +529,11 @@ gradle :app:assembleStandardRelease :app:bundlePlayRelease \
 `Makefile` reads `versionName` from `app/build.gradle.kts` for the versioned
 debug APK filename in Android Downloads and builds the `standard` flavor.
 
-### Google Play release checks
+### Google Play release checks (parked)
 
-Recheck these items for each candidate. Record the version code, AAB SHA-256,
-date, test results and outstanding issues in `docs/PLAY.md`. Keep a check open
-until verified. A signed bundle alone does not establish Play eligibility.
+The user has chosen to prioritize Standard. Do not spend implementation effort
+on these checks unless the user reopens the Play track. Record any new policy
+guidance in `docs/PLAY.md`; a signed bundle alone does not establish eligibility.
 
 - [x] Submit the executable-code policy inquiry to Play support (user confirmed).
 - [x] Specialist guidance received: the current Play design is blocked because
@@ -527,14 +541,15 @@ until verified. A signed bundle alone does not establish Play eligibility.
   more external ELF code. AAB-bundled executables originate from Play, but
   external package downloads remain restricted. Asset packs are not intended
   for executable code. Do not upload the current build to any Play track.
-- [ ] Preserve Standard's full PRoot feature direction. The QEMU TCG prototype
+- [x] Preserve Standard's full PRoot feature direction; the user confirmed this
+  product decision on 2027-01-01. The QEMU TCG prototype
   booted an Alpine guest, used HTTPS and installed/executed an external guest
   package persistently, but the first Bash benchmark was roughly 51x slower
   than host (single rough sample). No `/dev/kvm` or AVF feature was exposed on
   the tested Android 13 Xiaomi. Do not pursue local TCG as production-ready on
-  this device; await Play's written policy response and assess hardware VM
-  availability/performance before any Play implementation. A remote SSH client
-  would be a different product. See `docs/PLAY.md`.
+  this device. A Play VM remains an unapproved, separate investigation and
+  must not weaken or delay Standard. A remote SSH client would be a different
+  product. See `docs/PLAY.md`.
 - [ ] Confirm `arm64-v8a` filtering in the final signed AAB and Play device
   catalog: every supported ABI must contain PRoot, its loader and JNI libraries.
 - [ ] Verify the offline privacy dialog on device and publish the same revision
@@ -592,7 +607,19 @@ until verified. A signed bundle alone does not establish Play eligibility.
 - Do not bump the version, publish a release, or prepare release artifacts until
   the user confirms testing and asks for a release.
 
-### v0.6.4 manual Android test checklist
+### Current named-instance test (2027-01-02)
+
+- Install `/sdcard/Download/ASL-test/asl-multi-instance-test-debug.apk`.
+  This debug build uses a separate application ID; it installs alongside a
+  release build and does not share its data. Do not uninstall the release app
+  to test debug.
+- Follow `docs/DISTRO-INSTANCES.md` → **Manual test checklist**. Report the
+  phone model/Android version, installation results and any failure screenshots.
+- Legacy migration is covered by repository tests. Verify migration on device
+  later with a same-signature Standard upgrade; a debug install cannot read the
+  release app's private rootfs.
+
+### Historical v0.6.4 manual Android test checklist
 
 Definitions and where commands go:
 
@@ -724,14 +751,19 @@ Do these steps in order:
 
 ## Roadmap
 
-Planned milestones, subject to testing and explicit release approval:
+Standard is the active product priority. Multiple named distro instances are
+implemented end to end; get manual Android feedback using the checklist in
+`docs/DISTRO-INSTANCES.md`. After verification, the next feature is safe
+per-instance backup and restore. Play work is parked. Milestones remain subject
+to testing and explicit release approval:
 
 - **v0.6.4:** audit security, data integrity, performance, stability and
   Android compatibility. Address confirmed regressions before adding features.
-- **v0.7.0 / v0.7.1:** distro backup and restore, then storage usage reporting.
-- **v0.8.0 / v0.9.0:** terminal customization, then multiple sessions per distro.
-- **v0.10.0:** local rootfs imports with archive validation.
-- **v0.11.0 / v0.12.0:** tablets and external displays, then Android TV and desktop mode.
+- **v0.7.0:** multiple named distro instances, migration and lifecycle support.
+- **v0.8.0:** per-instance backup and restore, then storage usage reporting.
+- **v0.9.0 / v0.10.0:** terminal customization, then multiple sessions per distro.
+- **v0.11.0:** local rootfs imports with archive validation.
+- **v0.12.0 / v0.13.0:** tablets and external displays, then Android TV and desktop mode.
 - **v1.0.0:** stable milestone after the core workflows have matured.
   Graphical Linux support remains a separate investigation without a target version.
 

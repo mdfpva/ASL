@@ -6,6 +6,8 @@ import com.mdfpva.asl.domain.model.InstallState
 import com.mdfpva.asl.core.rootfs.deleteTree
 import com.mdfpva.asl.core.rootfs.Sha256
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -36,7 +38,7 @@ class FileDistroRepositoryTest {
     @Test
     fun `verified cache is hashed once and stale staging is replaced safely`() = runBlocking {
         val distro = DistroCatalog.alpine
-        val archive = File(baseDir, "downloads/${distro.archiveFileName}")
+        val archive = rootfsArchiveFile(File(baseDir, "downloads"), distro)
         val staging = File(baseDir, "downloads/alpine.installing").apply { mkdirs() }
         val keep = File(baseDir, "keep").apply { mkdir() }
         Files.createSymbolicLink(File(staging, "link").toPath(), keep.toPath())
@@ -66,7 +68,7 @@ class FileDistroRepositoryTest {
                 val source = File(cache, distro.archiveFileName)
                 assertEquals(distro.sha256, Sha256.ofFile(source))
                 File(baseDir, "downloads").mkdirs()
-                source.copyTo(File(baseDir, "downloads/${distro.archiveFileName}"))
+                source.copyTo(rootfsArchiveFile(File(baseDir, "downloads"), distro))
                 assertEquals(InstallState.Ready, repo.install(distro).toList().last())
                 assertTrue(repo.isInstalled(distro))
                 repo.ensurePrepared(distro).getOrThrow()
@@ -113,6 +115,119 @@ class FileDistroRepositoryTest {
     fun `not installed when marker does not exist`() {
         assertFalse(repo.isInstalled(DistroCatalog.alpine))
         assertFalse(repo.isInstalled(DistroCatalog.ubuntu))
+    }
+
+    @Test
+    fun `legacy catalog installations are registered in place`() {
+        val originalRoot = createInstalledTree(DistroCatalog.alpine)
+        val instances = repo.instances()
+
+        assertEquals(
+            listOf(
+                com.mdfpva.asl.domain.model.DistroInstance(
+                    id = DistroCatalog.alpine.id,
+                    definitionId = DistroCatalog.alpine.id,
+                    name = DistroCatalog.alpine.displayName,
+                    installed = true,
+                ),
+            ),
+            instances,
+        )
+        assertEquals(originalRoot, repo.rootfsDir(DistroCatalog.alpine))
+        assertTrue(File(baseDir, "meta/alpine.instance").isFile)
+        assertEquals(instances, FileDistroRepository(baseDir).instances())
+    }
+
+    @Test
+    fun `named instances of the same distro persist with independent stable IDs`() {
+        val first = repo.createInstance(DistroCatalog.alpine.id, "Python lab").getOrThrow()
+        val second = repo.createInstance(DistroCatalog.alpine.id, "Web server").getOrThrow()
+
+        assertTrue(first.id != second.id)
+        assertTrue(first.id.startsWith("alpine-"))
+        assertFalse(first.installed)
+        assertEquals(
+            listOf(first, second).sortedBy { it.name },
+            FileDistroRepository(baseDir).instances(),
+        )
+        val runtimeDistro = repo.distroForInstance(first.id)!!
+        assertEquals(first.id, runtimeDistro.id)
+        assertEquals(DistroCatalog.alpine.id, runtimeDistro.definitionId)
+        assertEquals("Python lab", runtimeDistro.displayName)
+        assertEquals("apk update", packageIndexRefreshCommand(runtimeDistro.definitionId))
+        assertTrue(repo.createInstance(DistroCatalog.alpine.id, "python LAB").isFailure)
+    }
+
+    @Test
+    fun `repository installs two named instances into isolated rootfs directories`() = runBlocking {
+        val first = repo.createInstance(DistroCatalog.alpine.id, "Python lab").getOrThrow()
+        val second = repo.createInstance(DistroCatalog.alpine.id, "Web server").getOrThrow()
+
+        val distros = listOf(first, second).map { instance ->
+            repo.distroForInstance(instance.id)!!.also { distro ->
+                val archive = rootfsArchiveFile(File(baseDir, "downloads"), distro)
+                archive.parentFile?.mkdirs()
+                writeMinimalAlpineArchive(archive)
+            }
+        }
+        coroutineScope {
+            distros.map { distro ->
+                async {
+                    val archive = rootfsArchiveFile(File(baseDir, "downloads"), distro)
+                    assertEquals(
+                        InstallState.Ready,
+                        repo.install(distro.copy(sha256 = Sha256.ofFile(archive))).toList().last(),
+                    )
+                }
+            }.forEach { it.await() }
+        }
+
+        val firstDistro = repo.distroForInstance(first.id)!!
+        val secondDistro = repo.distroForInstance(second.id)!!
+        assertTrue(repo.isInstalled(firstDistro))
+        assertTrue(repo.isInstalled(secondDistro))
+        assertFalse(repo.rootfsDir(firstDistro) == repo.rootfsDir(secondDistro))
+        File(repo.rootfsDir(firstDistro), "instance-only").writeText("first")
+        assertFalse(File(repo.rootfsDir(secondDistro), "instance-only").exists())
+        assertEquals(setOf(first.id, second.id), repo.installedIds())
+        assertTrue(repo.deleteInstance(first.id).isFailure)
+        repo.uninstall(firstDistro).getOrThrow()
+        repo.deleteInstance(first.id).getOrThrow()
+        assertFalse(repo.isInstalled(firstDistro))
+        assertTrue(repo.isInstalled(secondDistro))
+        assertEquals(listOf(second.id), repo.instances().map { it.id })
+    }
+
+    @Test
+    fun `renaming an instance changes metadata but not its ID or rootfs`() {
+        val legacyRoot = createInstalledTree(DistroCatalog.debian)
+        val original = repo.instances().single()
+
+        val renamed = repo.renameInstance(original.id, "Debian build box").getOrThrow()
+
+        assertEquals(original.id, renamed.id)
+        assertEquals("Debian build box", renamed.name)
+        assertTrue(renamed.installed)
+        assertEquals(legacyRoot, repo.rootfsDir(DistroCatalog.debian))
+        assertEquals(renamed, FileDistroRepository(baseDir).instances().single())
+    }
+
+    @Test
+    fun `instance names and distro definitions are validated`() {
+        assertTrue(repo.createInstance("unknown", "Unknown").isFailure)
+        assertTrue(repo.createInstance(DistroCatalog.alpine.id, "  ").isFailure)
+        assertTrue(
+            repo.createInstance(
+                DistroCatalog.alpine.id,
+                "x".repeat(49),
+            ).isFailure,
+        )
+        assertTrue(
+            repo.createInstance(
+                DistroCatalog.alpine.id,
+                "line\u0000break",
+            ).isFailure,
+        )
     }
 
     @Test
@@ -216,5 +331,14 @@ class FileDistroRepositoryTest {
         val result = repo.ensurePrepared(DistroCatalog.debian)
         assertTrue(result.isSuccess)
         assertFalse(repo.rootfsDir(DistroCatalog.debian).exists())
+    }
+
+    private fun writeMinimalAlpineArchive(archive: File) {
+        TarArchiveOutputStream(GZIPOutputStream(archive.outputStream())).use { tar ->
+            for (name in listOf("bin/sh", "etc/os-release")) {
+                tar.putArchiveEntry(TarArchiveEntry(name))
+                tar.closeArchiveEntry()
+            }
+        }
     }
 }

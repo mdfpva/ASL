@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Environment
 import com.mdfpva.asl.core.proot.ProotCommandBuilder
 import com.mdfpva.asl.core.proot.ProotExecutor
+import com.mdfpva.asl.core.terminal.TerminalHistoryStore
 import com.mdfpva.asl.data.repository.FileDistroRepository
 import com.mdfpva.asl.data.repository.ExplorerFileOperations
 import com.mdfpva.asl.data.repository.DistroFolderMountRepository
@@ -41,6 +42,9 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     val filesDir: File get() = appContext.filesDir
+    val terminalHistoryStore: TerminalHistoryStore by lazy {
+        TerminalHistoryStore(File(filesDir, "terminal_history"))
+    }
 
     /**
      * Fallback directory shared with distros at `/mnt/android_storage` when

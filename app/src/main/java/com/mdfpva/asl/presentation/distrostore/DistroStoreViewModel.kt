@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mdfpva.asl.domain.model.Distro
 import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.model.InstallState
+import com.mdfpva.asl.domain.model.asDistro
 import com.mdfpva.asl.domain.model.isReady
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** State of a distro in the Distro Store screen. */
+/** State of one named Linux installation in the Distro Store screen. */
 data class DistroItem(
     val distro: Distro,
     val installState: InstallState,
@@ -31,17 +32,20 @@ data class DistroItem(
 }
 
 data class DistroStoreUiState(
+    val definitions: List<Distro> = DistroCatalog.all,
     val items: List<DistroItem> = emptyList(),
+    val error: String? = null,
+    val isLoading: Boolean = true,
 )
 
 class DistroStoreViewModel(
     private val repository: DistroRepository,
     distros: List<Distro> = DistroCatalog.all,
+    private val beforeDeleteInstance: suspend (String) -> Unit = {},
+    private val onInstanceDeleted: (String) -> Unit = {},
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        DistroStoreUiState(distros.map { DistroItem(it, InstallState.NotInstalled) }),
-    )
+    private val _uiState = MutableStateFlow(DistroStoreUiState(definitions = distros))
     val uiState: StateFlow<DistroStoreUiState> = _uiState.asStateFlow()
 
     private val _events = Channel<StoreEvent>(Channel.BUFFERED)
@@ -51,60 +55,147 @@ class DistroStoreViewModel(
     private val uninstallJobs = mutableMapOf<String, Job>()
 
     init {
-        // Check which distros are already installed (I/O off the main thread).
+        refresh()
+    }
+
+    fun refresh() {
         viewModelScope.launch {
-            val readyIds = withContext(Dispatchers.IO) {
-                repository.installedIds()
-                    .mapNotNull { DistroCatalog.byId(it) }
-                    .filter { repository.isInstalled(it) }
-                    .map { it.id }
-                    .toSet()
+            _uiState.update { it.copy(isLoading = true) }
+            val items = withContext(Dispatchers.IO) {
+                val definitions = _uiState.value.definitions.associateBy { it.id }
+                repository.instances().mapNotNull { instance ->
+                    definitions[instance.definitionId]?.let { definition ->
+                        DistroItem(
+                            distro = instance.asDistro(definition),
+                            installState = if (instance.installed) {
+                                InstallState.Ready
+                            } else {
+                                InstallState.NotInstalled
+                            },
+                        )
+                    }
+                }
             }
-            if (readyIds.isEmpty()) return@launch
-            _uiState.update { state ->
-                state.copy(
-                    items = state.items.map { item ->
-                        if (item.distro.id in readyIds && item.installState == InstallState.NotInstalled) {
-                            item.copy(installState = InstallState.Ready)
-                        } else {
-                            item
-                        }
-                    },
-                )
-            }
+            _uiState.update { it.copy(items = items, error = null, isLoading = false) }
         }
     }
 
-    /** Installs the distro (or emits Ready again if it is already installed). */
-    fun onInstallClick(distroId: String) {
-        val distro = findDistro(distroId) ?: return
-        if (installJobs[distroId]?.isActive == true) return
-        if (uninstallJobs[distroId]?.isActive == true) return
-        installJobs[distroId] = viewModelScope.launch {
+    /** Creates a separately named instance and starts installing it. */
+    fun onCreateInstance(definitionId: String, name: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.createInstance(definitionId, name)
+            }
+            result.fold(
+                onSuccess = { instance ->
+                    val distro = withContext(Dispatchers.IO) {
+                        repository.distroForInstance(instance.id)
+                    }
+                    if (distro == null) {
+                        showError("Could not load the new Linux installation.")
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                items = it.items + DistroItem(distro, InstallState.NotInstalled),
+                                error = null,
+                            )
+                        }
+                        onInstallClick(instance.id)
+                    }
+                },
+                onFailure = { error ->
+                    showError(error.message ?: "Could not create the Linux installation.")
+                },
+            )
+        }
+    }
+
+    fun onRenameInstance(instanceId: String, name: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.renameInstance(instanceId, name)
+            }
+            result.fold(
+                onSuccess = { instance ->
+                    val distro = withContext(Dispatchers.IO) {
+                        repository.distroForInstance(instance.id)
+                    }
+                    if (distro != null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                items = state.items.map { item ->
+                                    if (item.distro.id == instanceId) item.copy(distro = distro) else item
+                                },
+                                error = null,
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    showError(error.message ?: "Could not rename the Linux installation.")
+                },
+            )
+        }
+    }
+
+    /** Installs one instance (or opens its terminal if already installed). */
+    fun onInstallClick(instanceId: String) {
+        if (installJobs[instanceId]?.isActive == true) return
+        if (uninstallJobs[instanceId]?.isActive == true) return
+        installJobs[instanceId] = viewModelScope.launch {
+            val distro = withContext(Dispatchers.IO) {
+                repository.distroForInstance(instanceId)
+            } ?: run {
+                showError("Linux installation not found.")
+                return@launch
+            }
             repository.install(distro).collect { state ->
-                updateItem(distroId) { it.copy(installState = state) }
+                updateItem(instanceId) { it.copy(installState = state) }
                 if (state == InstallState.Ready) {
-                    _events.send(StoreEvent.OpenTerminal(distroId))
+                    _events.send(StoreEvent.OpenTerminal(instanceId))
                 }
             }
         }
     }
 
-    /** Removes the distro rootfs and metadata. */
-    fun onUninstallClick(distroId: String) {
-        val distro = findDistro(distroId) ?: return
-        if (installJobs[distroId]?.isActive == true) return
-        if (uninstallJobs[distroId]?.isActive == true) return
-        uninstallJobs[distroId] = viewModelScope.launch {
-            repository.uninstall(distro).fold(
+    /** Removes only this instance's rootfs and persisted metadata. */
+    fun onDeleteInstance(instanceId: String) {
+        if (installJobs[instanceId]?.isActive == true) return
+        if (uninstallJobs[instanceId]?.isActive == true) return
+        uninstallJobs[instanceId] = viewModelScope.launch {
+            val distro = withContext(Dispatchers.IO) {
+                repository.distroForInstance(instanceId)
+            } ?: run {
+                showError("Linux installation not found.")
+                return@launch
+            }
+            try {
+                beforeDeleteInstance(instanceId)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error.message ?: "Could not stop the Linux session.")
+                return@launch
+            }
+            val result = withContext(Dispatchers.IO) {
+                repository.uninstall(distro).fold(
+                    onSuccess = { repository.deleteInstance(instanceId) },
+                    onFailure = { Result.failure(it) },
+                )
+            }
+            result.fold(
                 onSuccess = {
-                    updateItem(distroId) { it.copy(installState = InstallState.NotInstalled) }
+                    onInstanceDeleted(instanceId)
+                    _uiState.update { state ->
+                        state.copy(items = state.items.filterNot { it.distro.id == instanceId })
+                    }
                 },
                 onFailure = { error ->
-                    updateItem(distroId) {
+                    updateItem(instanceId) {
                         it.copy(
                             installState = InstallState.Error(
-                                error.message ?: "Could not delete the distro.",
+                                error.message ?: "Could not delete the Linux installation.",
+                                existingFiles = true,
                             ),
                         )
                     }
@@ -113,14 +204,15 @@ class DistroStoreViewModel(
         }
     }
 
-    private fun findDistro(distroId: String): Distro? =
-        _uiState.value.items.firstOrNull { it.distro.id == distroId }?.distro
+    private fun showError(message: String) {
+        _uiState.update { it.copy(error = message) }
+    }
 
-    private fun updateItem(distroId: String, transform: (DistroItem) -> DistroItem) {
+    private fun updateItem(instanceId: String, transform: (DistroItem) -> DistroItem) {
         _uiState.update { state ->
             state.copy(
                 items = state.items.map { item ->
-                    if (item.distro.id == distroId) transform(item) else item
+                    if (item.distro.id == instanceId) transform(item) else item
                 },
             )
         }
@@ -131,8 +223,18 @@ class DistroStoreViewModel(
     }
 
     companion object {
-        fun factory(repository: DistroRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { DistroStoreViewModel(repository) }
+        fun factory(
+            repository: DistroRepository,
+            beforeDeleteInstance: suspend (String) -> Unit = {},
+            onInstanceDeleted: (String) -> Unit = {},
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                DistroStoreViewModel(
+                    repository = repository,
+                    beforeDeleteInstance = beforeDeleteInstance,
+                    onInstanceDeleted = onInstanceDeleted,
+                )
+            }
         }
     }
 }

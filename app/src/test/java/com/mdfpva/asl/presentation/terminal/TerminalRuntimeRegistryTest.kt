@@ -36,8 +36,21 @@ class TerminalRuntimeRegistryTest {
 
     @Test
     fun `assigns distinct notification ids to catalog distros`() {
-        val ids = DistroCatalog.all.map { terminalNotificationId(it.id) }
+        val slots = TerminalNotificationSlots()
+        val ids = DistroCatalog.all.map { slots.notificationId(it.id) }
 
         assertEquals(DistroCatalog.all.size, ids.toSet().size)
+    }
+
+    @Test
+    fun `assigns stable distinct notification ids to named instances`() {
+        val slots = TerminalNotificationSlots()
+        val firstId = "alpine-a59c8eba-1d92-4ec1-9e90"
+        val secondId = "alpine-9976aa63-a727-46a1-9b83"
+        val first = slots.notificationId(firstId)
+        val second = slots.notificationId(secondId)
+
+        assertEquals(first, slots.notificationId(firstId))
+        org.junit.Assert.assertNotEquals(first, second)
     }
 }

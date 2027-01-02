@@ -6,11 +6,9 @@ import com.mdfpva.asl.core.network.PortForwardExposure
 import com.mdfpva.asl.core.network.PortForwardRule
 import com.mdfpva.asl.core.network.TcpPortForwarder
 import com.mdfpva.asl.core.terminal.TerminalEmulator
-import com.mdfpva.asl.core.terminal.TerminalHistoryStore
 import com.mdfpva.asl.core.terminal.TerminalSession
 import com.mdfpva.asl.core.terminal.TerminalSnapshot
 import com.mdfpva.asl.domain.model.Distro
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /**
  * Owns one terminal process, its persisted buffer, and its port forwards for
@@ -38,7 +36,7 @@ class TerminalRuntime(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var emulator = TerminalEmulator(INITIAL_ROWS, INITIAL_COLS)
-    private val historyStore = TerminalHistoryStore(File(container.filesDir, TERMINAL_HISTORY_DIR))
+    private val historyStore = container.terminalHistoryStore
     private var session: TerminalSession? = null
     private var portForwarder = TcpPortForwarder()
     private var currentRows = INITIAL_ROWS
@@ -218,6 +216,14 @@ class TerminalRuntime(
         }
     }
 
+    /** Stops the PTY and clears its saved buffer after pending persistence work. */
+    suspend fun stopAndForgetHistory() {
+        stop()
+        withContext(persistenceDispatcher) {
+            historyStore.clear(distroId)
+        }
+    }
+
     fun distroId(): String? = distroId
 
     private fun schedulePersist() {
@@ -262,7 +268,6 @@ class TerminalRuntime(
         const val INITIAL_ROWS = 24
         const val INITIAL_COLS = 80
         const val PERSIST_DELAY_MS = 250L
-        const val TERMINAL_HISTORY_DIR = "terminal_history"
         const val TAG = "TerminalRuntime"
 
         /**

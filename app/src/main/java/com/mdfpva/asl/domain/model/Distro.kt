@@ -4,6 +4,7 @@ package com.mdfpva.asl.domain.model
  * An installable Linux distribution (rootfs).
  *
  * @property id stable identifier (used in paths and routes)
+ * @property definitionId stable catalog identifier for the distro family
  * @property displayName name shown in the UI
  * @property version rootfs version (also used in the installation marker)
  * @property tagline short description shown in the distro picker
@@ -21,6 +22,7 @@ data class Distro(
     val sha256: String,
     val approxDownloadBytes: Long,
     val archiveFileName: String,
+    val definitionId: String = id,
 ) {
     /** Human-readable approximate download size (e.g. "~35 MB", decimal MB). */
     val approxDownloadLabel: String

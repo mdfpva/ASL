@@ -43,7 +43,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mdfpva.asl.AppContainer
 import com.mdfpva.asl.R
-import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.core.file.looksLikeUtf8Text
 import com.mdfpva.asl.core.file.mimeLookupExtension
 import com.mdfpva.asl.presentation.filebrowser.FileBrowserScreen
@@ -55,7 +54,10 @@ import com.mdfpva.asl.presentation.filebrowser.PhoneStorageViewModel
 import com.mdfpva.asl.presentation.distrostore.DistroStoreScreen
 import com.mdfpva.asl.presentation.distrostore.DistroStoreViewModel
 import com.mdfpva.asl.presentation.terminal.TerminalScreen
+import com.mdfpva.asl.presentation.terminal.TerminalBackgroundService
 import com.mdfpva.asl.presentation.terminal.TerminalViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal object Routes {
     const val STORE = "store"
@@ -117,7 +119,10 @@ fun AslApp(
     val requestedTerminalDistro by terminalNavigationRequest.collectAsStateWithLifecycle()
     LaunchedEffect(requestedTerminalDistro) {
         val distroId = requestedTerminalDistro ?: return@LaunchedEffect
-        if (DistroCatalog.byId(distroId) != null) {
+        val exists = withContext(Dispatchers.IO) {
+            container.distroRepository.distroForInstance(distroId) != null
+        }
+        if (exists) {
             navController.navigateToTerminal(distroId)
         }
         onTerminalNavigationHandled(distroId)
@@ -155,8 +160,18 @@ fun AslApp(
         }
 
         composable(Routes.STORE) {
+            val context = LocalContext.current
             val storeViewModel: DistroStoreViewModel = viewModel(
-                factory = DistroStoreViewModel.factory(container.distroRepository),
+                factory = DistroStoreViewModel.factory(
+                    repository = container.distroRepository,
+                    beforeDeleteInstance = { instanceId ->
+                        TerminalBackgroundService.stopSessionForDeletion(
+                            context.applicationContext,
+                            instanceId,
+                        )
+                    },
+                    onInstanceDeleted = container.distroFolderMountRepository::removeForDistro,
+                ),
             )
             val uiState by storeViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -172,11 +187,13 @@ fun AslApp(
 
             DistroStoreScreen(
                 uiState = uiState,
+                onCreateInstance = storeViewModel::onCreateInstance,
                 onInstallClick = storeViewModel::onInstallClick,
                 onOpenTerminalClick = { distroId ->
                     navController.navigateToTerminal(distroId)
                 },
-                onUninstallClick = storeViewModel::onUninstallClick,
+                onRenameInstance = storeViewModel::onRenameInstance,
+                onUninstallClick = storeViewModel::onDeleteInstance,
                 onBrowseFilesClick = { distroId ->
                     navController.navigate(Routes.files(distroId)) { launchSingleTop = true }
                 },
@@ -190,53 +207,57 @@ fun AslApp(
             ),
         ) { backStackEntry ->
             val distroId = backStackEntry.arguments?.getString(Routes.TERMINAL_ARG)
-            val distro = distroId?.let { DistroCatalog.byId(it) } ?: DistroCatalog.alpine
-            val context = LocalContext.current
-            val terminalViewModel: TerminalViewModel = viewModel(
-                key = "terminal:${distro.id}",
-                factory = TerminalViewModel.factory(context.applicationContext, distro),
-            )
-            val uiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
-            val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission(),
-            ) { granted ->
-                if (granted) {
-                    terminalViewModel.setKeepInBackground(true)
-                } else {
-                    Toast.makeText(
-                        context,
-                        "Allow notifications to keep the terminal running in background.",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            }
-
-            TerminalScreen(
-                uiState = uiState,
-                onSend = terminalViewModel::sendInput,
-                onCtrlC = terminalViewModel::sendCtrlC,
-                onTab = terminalViewModel::sendTab,
-                onEscape = terminalViewModel::sendEscape,
-                onResize = terminalViewModel::resize,
-                onClear = terminalViewModel::clearTerminal,
-                onRestart = terminalViewModel::restart,
-                onStartPortForward = terminalViewModel::startPortForward,
-                onStopPortForward = terminalViewModel::stopPortForward,
-                onClearPortForwardError = terminalViewModel::clearPortForwardError,
-                onSetKeepInBackground = { enabled ->
-                    if (!enabled) {
-                        terminalViewModel.setKeepInBackground(false)
-                    } else if (
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
+            val distro = distroId?.let(container.distroRepository::distroForInstance)
+            if (distro == null) {
+                MissingDistroScreen(onBack = { navController.popBackStack() })
+            } else {
+                val context = LocalContext.current
+                val terminalViewModel: TerminalViewModel = viewModel(
+                    key = "terminal:${distro.id}",
+                    factory = TerminalViewModel.factory(context.applicationContext, distro),
+                )
+                val uiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission(),
+                ) { granted ->
+                    if (granted) {
                         terminalViewModel.setKeepInBackground(true)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Allow notifications to keep the terminal running in background.",
+                            Toast.LENGTH_LONG,
+                        ).show()
                     }
-                },
-            )
+                }
+
+                TerminalScreen(
+                    uiState = uiState,
+                    onSend = terminalViewModel::sendInput,
+                    onCtrlC = terminalViewModel::sendCtrlC,
+                    onTab = terminalViewModel::sendTab,
+                    onEscape = terminalViewModel::sendEscape,
+                    onResize = terminalViewModel::resize,
+                    onClear = terminalViewModel::clearTerminal,
+                    onRestart = terminalViewModel::restart,
+                    onStartPortForward = terminalViewModel::startPortForward,
+                    onStopPortForward = terminalViewModel::stopPortForward,
+                    onClearPortForwardError = terminalViewModel::clearPortForwardError,
+                    onSetKeepInBackground = { enabled ->
+                        if (!enabled) {
+                            terminalViewModel.setKeepInBackground(false)
+                        } else if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            terminalViewModel.setKeepInBackground(true)
+                        }
+                    },
+                )
+            }
         }
 
         composable(
@@ -246,64 +267,68 @@ fun AslApp(
             ),
         ) { backStackEntry ->
             val distroId = backStackEntry.arguments?.getString(Routes.TERMINAL_ARG)
-            val distro = distroId?.let { DistroCatalog.byId(it) } ?: DistroCatalog.alpine
-            val context = LocalContext.current
-            val fileBrowserViewModel: FileBrowserViewModel = viewModel(
-                factory = FileBrowserViewModel.factory(
-                    container.distroRepository.rootfsDir(distro),
-                    distro.id,
-                    container.explorerFileOperations,
-                ),
-            )
-            val uiState by fileBrowserViewModel.uiState.collectAsStateWithLifecycle()
-            val clipboard by container.explorerFileOperations.clipboard.collectAsStateWithLifecycle()
-            var mountRevision by remember { mutableIntStateOf(0) }
-            val mounts = remember(container, distro.id, mountRevision) {
-                container.distroFolderMountRepository.forDistro(distro.id)
-            }
+            val distro = distroId?.let(container.distroRepository::distroForInstance)
+            if (distro == null) {
+                MissingDistroScreen(onBack = { navController.popBackStack() })
+            } else {
+                val context = LocalContext.current
+                val fileBrowserViewModel: FileBrowserViewModel = viewModel(
+                    factory = FileBrowserViewModel.factory(
+                        container.distroRepository.rootfsDir(distro),
+                        distro.id,
+                        container.explorerFileOperations,
+                    ),
+                )
+                val uiState by fileBrowserViewModel.uiState.collectAsStateWithLifecycle()
+                val clipboard by container.explorerFileOperations.clipboard.collectAsStateWithLifecycle()
+                var mountRevision by remember { mutableIntStateOf(0) }
+                val mounts = remember(container, distro.id, mountRevision) {
+                    container.distroFolderMountRepository.forDistro(distro.id)
+                }
 
-            FileBrowserScreen(
-                distro = distro,
-                uiState = uiState,
-                onNavigateUp = {
-                    when {
-                        uiState.previewPath != null -> fileBrowserViewModel.closePreview()
-                        uiState.path.isNotEmpty() -> fileBrowserViewModel.navigateUp()
-                        else -> navController.popBackStack()
-                    }
-                },
-                onOpenEntry = fileBrowserViewModel::openEntry,
-                onRefreshPreview = fileBrowserViewModel::refreshPreview,
-                onOpenWith = { entry ->
-                    val root = container.distroRepository.rootfsDir(distro).canonicalFile
-                    val target = java.io.File(root, entry.relativePath).canonicalFile
-                    if (target != root && target.toPath().startsWith(root.toPath()) && target.isFile) {
-                        openWith(
-                            context,
-                            FileProvider.getUriForFile(
+                FileBrowserScreen(
+                    distro = distro,
+                    uiState = uiState,
+                    onNavigateUp = {
+                        when {
+                            uiState.previewPath != null -> fileBrowserViewModel.closePreview()
+                            uiState.path.isNotEmpty() -> fileBrowserViewModel.navigateUp()
+                            else -> navController.popBackStack()
+                        }
+                    },
+                    onOpenEntry = fileBrowserViewModel::openEntry,
+                    onRefreshPreview = fileBrowserViewModel::refreshPreview,
+                    onOpenWith = { entry ->
+                        val root = container.distroRepository.rootfsDir(distro).canonicalFile
+                        val target = java.io.File(root, entry.relativePath).canonicalFile
+                        if (target != root && target.toPath().startsWith(root.toPath()) && target.isFile) {
+                            openWith(
                                 context,
-                                "${context.packageName}.files",
-                                target,
-                            ),
-                            target.name,
-                        )
-                    }
-                },
-                mounts = mounts,
-                onRemoveMount = { mount ->
-                    container.distroFolderMountRepository.remove(mount)
-                    mountRevision++
-                },
-                onClosePreview = fileBrowserViewModel::closePreview,
-                onCreateDirectory = fileBrowserViewModel::createDirectory,
-                onRename = fileBrowserViewModel::rename,
-                onDelete = fileBrowserViewModel::delete,
-                onClearOperationError = fileBrowserViewModel::clearOperationError,
-                clipboard = clipboard,
-                onCopy = fileBrowserViewModel::copy,
-                onCut = fileBrowserViewModel::cut,
-                onPaste = fileBrowserViewModel::paste,
-            )
+                                FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.files",
+                                    target,
+                                ),
+                                target.name,
+                            )
+                        }
+                    },
+                    mounts = mounts,
+                    onRemoveMount = { mount ->
+                        container.distroFolderMountRepository.remove(mount)
+                        mountRevision++
+                    },
+                    onClosePreview = fileBrowserViewModel::closePreview,
+                    onCreateDirectory = fileBrowserViewModel::createDirectory,
+                    onRename = fileBrowserViewModel::rename,
+                    onDelete = fileBrowserViewModel::delete,
+                    onClearOperationError = fileBrowserViewModel::clearOperationError,
+                    clipboard = clipboard,
+                    onCopy = fileBrowserViewModel::copy,
+                    onCut = fileBrowserViewModel::cut,
+                    onPaste = fileBrowserViewModel::paste,
+                )
+            }
         }
 
         composable(
@@ -336,7 +361,7 @@ fun AslApp(
                 val uiState by phoneViewModel.uiState.collectAsStateWithLifecycle()
                 val clipboard by container.explorerFileOperations.clipboard.collectAsStateWithLifecycle()
                 val installedDistros = remember(container) {
-                    DistroCatalog.all.filter(container.distroRepository::isInstalled)
+                    container.distroRepository.installedDistros()
                 }
                 PhoneStorageScreen(
                     uiState = uiState,
@@ -480,6 +505,27 @@ private fun isUtf8Text(context: Context, uri: Uri): Boolean {
         }
     }.getOrNull() ?: return false
     return looksLikeUtf8Text(sample)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MissingDistroScreen(onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Linux installation unavailable") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("This Linux installation no longer exists. Return to ASL Files and choose another one.")
+            TextButton(onClick = onBack) { Text("Return") }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

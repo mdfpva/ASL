@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.Build
@@ -12,10 +13,8 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.mdfpva.asl.AslApplication
 import com.mdfpva.asl.MainActivity
-import com.mdfpva.asl.R
 import com.mdfpva.asl.core.network.PortForwardExposure
 import com.mdfpva.asl.domain.model.Distro
-import com.mdfpva.asl.domain.model.DistroCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +23,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class TerminalBackgroundService : Service() {
     inner class LocalBinder : Binder() {
@@ -38,6 +40,7 @@ class TerminalBackgroundService : Service() {
     private val runtimeJobs = mutableMapOf<String, Job>()
     private val backgroundDistros = linkedSetOf<String>()
     private val shownNotificationIds = mutableSetOf<Int>()
+    private val notificationSlots = TerminalNotificationSlots()
     private var foreground = false
     private var foregroundNotificationId: Int? = null
 
@@ -54,7 +57,8 @@ class TerminalBackgroundService : Service() {
         val distroId = intent?.getStringExtra(EXTRA_DISTRO_ID) ?: return START_NOT_STICKY
         when (intent.action) {
             ACTION_ENABLE_BACKGROUND -> {
-                val distro = DistroCatalog.byId(distroId) ?: return START_NOT_STICKY
+                val distro = container.distroRepository.distroForInstance(distroId)
+                    ?: return START_NOT_STICKY
                 val runtime = runtimeFor(distro)
                 runtime.setKeepInBackground(true)
                 backgroundDistros.add(distro.id)
@@ -117,6 +121,20 @@ class TerminalBackgroundService : Service() {
         if (backgroundDistros.isEmpty() && !foreground) stopSelf()
     }
 
+    /** Stops an instance and clears its saved terminal buffer before deletion. */
+    suspend fun stopSessionForDeletion(distroId: String) {
+        runtimeJobs.remove(distroId)?.cancel()
+        val runtime = runtimes.remove(distroId)
+        backgroundDistros.remove(distroId)
+        if (runtime != null) {
+            runtime.stopAndForgetHistory()
+        } else {
+            container.terminalHistoryStore.clear(distroId)
+        }
+        syncNotifications()
+        if (backgroundDistros.isEmpty() && !foreground) stopSelf()
+    }
+
     private fun stopRuntime(distroId: String) {
         backgroundDistros.remove(distroId)
         runtimeJobs.remove(distroId)?.cancel()
@@ -138,7 +156,7 @@ class TerminalBackgroundService : Service() {
         }
 
         val primaryDistroId = backgroundDistros.first()
-        val primaryNotificationId = terminalNotificationId(primaryDistroId)
+        val primaryNotificationId = notificationSlots.notificationId(primaryDistroId)
         val primaryNotification = buildNotification(primaryDistroId)
         if (!foreground || foregroundNotificationId != primaryNotificationId) {
             startForeground(primaryNotificationId, primaryNotification)
@@ -150,12 +168,13 @@ class TerminalBackgroundService : Service() {
         shownNotificationIds.add(primaryNotificationId)
 
         backgroundDistros.drop(1).forEach { distroId ->
-            val notificationId = terminalNotificationId(distroId)
+            val notificationId = notificationSlots.notificationId(distroId)
             manager.notify(notificationId, buildNotification(distroId))
             shownNotificationIds.add(notificationId)
         }
 
-        val activeNotificationIds = backgroundDistros.mapTo(mutableSetOf(), ::terminalNotificationId)
+        val activeNotificationIds = backgroundDistros
+            .mapTo(mutableSetOf(), notificationSlots::notificationId)
         val staleNotificationIds = shownNotificationIds - activeNotificationIds
         staleNotificationIds.forEach(manager::cancel)
         shownNotificationIds.removeAll(staleNotificationIds)
@@ -164,8 +183,8 @@ class TerminalBackgroundService : Service() {
     private fun buildNotification(distroId: String): Notification {
         val runtime = runtimes[distroId]
         val state = runtime?.uiState?.value ?: TerminalUiState()
-        val distro = DistroCatalog.byId(distroId)
-        val distroName = distro?.displayName ?: getString(R.string.app_name)
+        val distroName = container.distroRepository.distroForInstance(distroId)?.displayName
+            ?: distroId
         val forwardCount = state.portForwards.size
         val networkCount = state.portForwards.count {
             it.exposure == PortForwardExposure.LOCAL_NETWORK
@@ -185,7 +204,7 @@ class TerminalBackgroundService : Service() {
             }
             "Android ${rule.hostPort} → Linux ${rule.guestPort} ($exposure)"
         }
-        val slot = terminalSlot(distroId)
+        val slot = notificationSlots.slotFor(distroId)
         val openIntent = Intent(this, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_OPEN_TERMINAL_DISTRO, distroId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -243,5 +262,62 @@ class TerminalBackgroundService : Service() {
         private const val CHANNEL_ID = "terminal_background"
         private const val OPEN_REQUEST_CODE_BASE = 7400
         private const val STOP_REQUEST_CODE_BASE = 7500
+
+        /**
+         * Binds to the service so a running PTY is closed before its rootfs is
+         * removed. Binding also handles the no-service-running case and clears
+         * orphaned per-instance terminal history.
+         */
+        suspend fun stopSessionForDeletion(context: Context, distroId: String) {
+            val appContext = context.applicationContext
+            suspendCancellableCoroutine { continuation ->
+                var bound = false
+                lateinit var connection: android.content.ServiceConnection
+                connection = object : android.content.ServiceConnection {
+                    override fun onServiceConnected(name: android.content.ComponentName?, binder: IBinder?) {
+                        val service = (binder as? LocalBinder)?.service()
+                        if (service == null) {
+                            if (continuation.isActive) continuation.resume(Unit)
+                            appContext.unbindQuietly(this)
+                            return
+                        }
+                        service.serviceScope.launch {
+                            try {
+                                service.stopSessionForDeletion(distroId)
+                                if (continuation.isActive) continuation.resume(Unit)
+                            } catch (error: Throwable) {
+                                if (continuation.isActive) continuation.resumeWithException(error)
+                            } finally {
+                                if (bound) appContext.unbindQuietly(connection)
+                            }
+                        }
+                    }
+
+                    override fun onServiceDisconnected(name: android.content.ComponentName?) {
+                        if (continuation.isActive) continuation.resume(Unit)
+                        if (bound) appContext.unbindQuietly(this)
+                    }
+                }
+                continuation.invokeOnCancellation {
+                    if (bound) appContext.unbindQuietly(connection)
+                }
+                bound = runCatching {
+                    appContext.bindService(
+                        Intent(appContext, TerminalBackgroundService::class.java),
+                        connection,
+                        Context.BIND_AUTO_CREATE,
+                    )
+                }.getOrDefault(false)
+                if (!bound && continuation.isActive) continuation.resume(Unit)
+            }
+        }
+    }
+}
+
+private fun Context.unbindQuietly(connection: android.content.ServiceConnection) {
+    try {
+        unbindService(connection)
+    } catch (_: IllegalArgumentException) {
+        // A service callback and coroutine cancellation can race to unbind.
     }
 }

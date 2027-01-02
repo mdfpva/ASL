@@ -1,7 +1,5 @@
 package com.mdfpva.asl.presentation.terminal
 
-import com.mdfpva.asl.domain.model.DistroCatalog
-
 /**
  * Keeps one terminal runtime per distro so opening one distro's terminal never
  * attaches the UI to another distro's running session.
@@ -26,9 +24,18 @@ internal class TerminalRuntimeRegistry<T>(
 
 internal const val TERMINAL_NOTIFICATION_BASE_ID = 7301
 
-/** Stable slot per catalog distro for notification and PendingIntent IDs. */
-internal fun terminalSlot(distroId: String): Int =
-    DistroCatalog.all.indexOfFirst { it.id == distroId }.coerceAtLeast(0)
+/** Collision-free notification slots for all instances seen by one service. */
+internal class TerminalNotificationSlots {
+    private val slots = linkedMapOf<String, Int>()
+    private var nextSlot = 0
 
-internal fun terminalNotificationId(distroId: String): Int =
-    TERMINAL_NOTIFICATION_BASE_ID + terminalSlot(distroId)
+    fun slotFor(instanceId: String): Int = slots.getOrPut(instanceId) {
+        check(nextSlot < Int.MAX_VALUE - TERMINAL_NOTIFICATION_BASE_ID) {
+            "No terminal notification slots remain."
+        }
+        nextSlot++
+    }
+
+    fun notificationId(instanceId: String): Int =
+        TERMINAL_NOTIFICATION_BASE_ID + slotFor(instanceId)
+}

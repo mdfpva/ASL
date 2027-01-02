@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,13 +57,19 @@ import kotlinx.coroutines.withContext
 @Composable
 fun DistroStoreScreen(
     uiState: DistroStoreUiState,
+    onCreateInstance: (definitionId: String, name: String) -> Unit,
     onInstallClick: (String) -> Unit,
     onOpenTerminalClick: (String) -> Unit,
+    onRenameInstance: (instanceId: String, name: String) -> Unit,
     onUninstallClick: (String) -> Unit,
     onBrowseFilesClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var pendingUninstallId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCreateDefinitionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var instanceName by rememberSaveable { mutableStateOf("") }
+    var pendingRenameId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameName by rememberSaveable { mutableStateOf("") }
     var showLegalNotices by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
 
@@ -103,16 +110,123 @@ fun DistroStoreScreen(
                 }
             }
 
-            items(items = uiState.items, key = { it.distro.id }) { item ->
+            item(key = "catalog-heading") {
+                Text(
+                    text = "Create an installation",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            items(items = uiState.definitions, key = { "definition-${it.id}" }) { definition ->
+                DistroDefinitionCard(
+                    distro = definition,
+                    onCreateClick = {
+                        pendingCreateDefinitionId = definition.id
+                        instanceName = suggestedInstanceName(definition, uiState.items)
+                    },
+                )
+            }
+
+            item(key = "instances-heading") {
+                Text(
+                    text = "Your Linux installations",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            if (uiState.isLoading && uiState.items.isEmpty()) {
+                item(key = "loading-instances") {
+                    CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
+                }
+            } else if (uiState.items.isEmpty()) {
+                item(key = "no-instances") {
+                    Text(
+                        text = "No Linux installations yet. Create one above.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(items = uiState.items, key = { "instance-${it.distro.id}" }) { item ->
                 DistroCard(
                     item = item,
                     onInstallClick = { onInstallClick(item.distro.id) },
                     onOpenTerminalClick = { onOpenTerminalClick(item.distro.id) },
                     onUninstallClick = { pendingUninstallId = item.distro.id },
                     onBrowseFilesClick = { onBrowseFilesClick(item.distro.id) },
+                    onRenameClick = {
+                        pendingRenameId = item.distro.id
+                        renameName = item.distro.displayName
+                    },
                 )
             }
+            uiState.error?.let { error ->
+                item(key = "store-error") {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
+    }
+
+    val pendingDefinition = uiState.definitions.firstOrNull {
+        it.id == pendingCreateDefinitionId
+    }
+    if (pendingDefinition != null) {
+        AlertDialog(
+            onDismissRequest = { pendingCreateDefinitionId = null },
+            title = { Text("Name this ${pendingDefinition.displayName} installation") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = instanceName,
+                        onValueChange = { instanceName = it },
+                        label = { Text("Installation name") },
+                        singleLine = true,
+                        supportingText = { Text("Up to 48 characters; unique within this distro.") },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = instanceName.trim().isNotEmpty(),
+                    onClick = {
+                        onCreateInstance(pendingDefinition.id, instanceName)
+                        pendingCreateDefinitionId = null
+                    },
+                ) { Text("Create and install") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCreateDefinitionId = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    val pendingRename = uiState.items.firstOrNull { it.distro.id == pendingRenameId }
+    if (pendingRename != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRenameId = null },
+            title = { Text("Rename installation") },
+            text = {
+                OutlinedTextField(
+                    value = renameName,
+                    onValueChange = { renameName = it },
+                    label = { Text("Installation name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameName.trim().isNotEmpty(),
+                    onClick = {
+                        onRenameInstance(pendingRename.distro.id, renameName)
+                        pendingRenameId = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRenameId = null }) { Text("Cancel") }
+            },
+        )
     }
 
     if (showPrivacy) {
@@ -186,7 +300,7 @@ fun DistroStoreScreen(
             title = { Text(text = "Delete $name?") },
             text = {
                 Text(
-                    text = "The rootfs and all files inside $name will be removed. " +
+                    text = "The installation and all files inside $name will be removed. " +
                         "This action cannot be undone.",
                 )
             },
@@ -213,12 +327,37 @@ fun DistroStoreScreen(
 }
 
 @Composable
+private fun DistroDefinitionCard(
+    distro: Distro,
+    onCreateClick: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(distro.displayName, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "${distro.tagline} · ${distro.approxDownloadLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(onClick = onCreateClick) { Text("Add") }
+        }
+    }
+}
+
+@Composable
 private fun DistroCard(
     item: DistroItem,
     onInstallClick: () -> Unit,
     onOpenTerminalClick: () -> Unit,
     onUninstallClick: () -> Unit,
     onBrowseFilesClick: () -> Unit,
+    onRenameClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val distro = item.distro
@@ -238,7 +377,8 @@ private fun DistroCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Catalog version ${distro.version} · arm64-v8a",
+                        text = "${DistroCatalog.byId(distro.definitionId)?.displayName ?: distro.definitionId} " +
+                            "· ${distro.version} · arm64-v8a",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -371,12 +511,18 @@ private fun DistroCard(
                     )
                 }
             }
-            if ((item.isInstalled || recovery) && !busy) {
+            if (!busy) {
+                TextButton(
+                    onClick = onRenameClick,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(text = "Rename")
+                }
                 TextButton(
                     onClick = onUninstallClick,
                     modifier = Modifier.align(Alignment.End),
                 ) {
-                    Text(text = "Delete")
+                    Text(text = "Delete", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -433,7 +579,19 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
+private fun suggestedInstanceName(definition: Distro, items: List<DistroItem>): String {
+    val existing = items
+        .filter { it.distro.definitionId == definition.id }
+        .map { it.distro.displayName.lowercase(Locale.ROOT) }
+        .toSet()
+    if (definition.displayName.lowercase(Locale.ROOT) !in existing) return definition.displayName
+    var suffix = 2
+    while ("${definition.displayName} $suffix".lowercase(Locale.ROOT) in existing) suffix++
+    return "${definition.displayName} $suffix"
+}
+
 private fun previewState(vararg states: Pair<Distro, InstallState>) = DistroStoreUiState(
+    definitions = emptyList(),
     items = states.map { (distro, state) -> DistroItem(distro, state) },
 )
 
@@ -447,8 +605,10 @@ private fun DistroStoreInitialPreview() {
                 DistroCatalog.ubuntu to InstallState.NotInstalled,
                 DistroCatalog.debian to InstallState.NotInstalled,
             ),
+            onCreateInstance = { _, _ -> },
             onInstallClick = {},
             onOpenTerminalClick = {},
+            onRenameInstance = { _, _ -> },
             onUninstallClick = {},
         )
     }
@@ -464,8 +624,10 @@ private fun DistroStoreInstallingPreview() {
                 DistroCatalog.ubuntu to InstallState.Extracting(0.42f),
                 DistroCatalog.debian to InstallState.Error("No Internet connection. Check your network."),
             ),
+            onCreateInstance = { _, _ -> },
             onInstallClick = {},
             onOpenTerminalClick = {},
+            onRenameInstance = { _, _ -> },
             onUninstallClick = {},
         )
     }
@@ -481,8 +643,10 @@ private fun DistroStoreMixedPreview() {
                 DistroCatalog.ubuntu to InstallState.Verifying,
                 DistroCatalog.debian to InstallState.NotInstalled,
             ),
+            onCreateInstance = { _, _ -> },
             onInstallClick = {},
             onOpenTerminalClick = {},
+            onRenameInstance = { _, _ -> },
             onUninstallClick = {},
         )
     }

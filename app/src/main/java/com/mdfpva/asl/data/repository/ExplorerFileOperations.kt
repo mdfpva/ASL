@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.mdfpva.asl.core.rootfs.deleteTree
-import com.mdfpva.asl.domain.model.DistroCatalog
 import com.mdfpva.asl.domain.repository.DistroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -315,7 +314,8 @@ class ExplorerFileOperations(
     }
 
     private fun safeDistroFile(ref: ExplorerFileRef): File {
-        val distro = DistroCatalog.byId(ref.distroId) ?: throw IOException("Unknown Linux distribution.")
+        val distro = distros.distroForInstance(ref.distroId)
+            ?: throw IOException("Unknown Linux installation.")
         val directory = distros.rootfsDir(distro)
         if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("The distribution root filesystem is unavailable.")

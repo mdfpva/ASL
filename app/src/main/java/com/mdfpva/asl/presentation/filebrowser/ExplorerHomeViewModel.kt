@@ -9,7 +9,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mdfpva.asl.AppContainer
 import com.mdfpva.asl.data.repository.PhoneStorageRoot
 import com.mdfpva.asl.domain.model.Distro
-import com.mdfpva.asl.domain.model.DistroCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +41,7 @@ class ExplorerHomeViewModel(
         refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = withContext(Dispatchers.IO) {
-                val distros = DistroCatalog.all.filter(container.distroRepository::isInstalled)
+                val distros = container.distroRepository.installedDistros()
                 distros to container.phoneStorageRepository.grantedRoots()
             }
             _uiState.update {

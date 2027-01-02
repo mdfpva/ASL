@@ -33,10 +33,10 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   shims are compiled from checked-in sources at build time (no prebuilt ELF
   files), and the build is split into `standard` (GitHub/F-Droid) and `play`
   (Google Play restricted-permission-free) flavors.
-- Earlier v0.6.0 highlights: per-distro background terminal sessions and
+- Earlier v0.6.0 highlights: per-installation background terminal sessions and
   notifications, SSH defaults for new distros, automatic package-index refresh
   on install, the Alpine `apk` compatibility fix, high-contrast terminal/theme
-  colors, persistent per-distro terminal buffers until **Clear**, a more
+  colors, persistent per-installation terminal buffers until **Clear**, a more
   visible key bar with **Alt**/**Super** modifiers, and **Select all**.
 - Distribution readiness: the `standard` flavor is for GitHub Releases/F-Droid
   and the `play` flavor omits Google Play restricted permissions. F-Droid
@@ -48,7 +48,8 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
 
 ## Features
 
-- **Distro Store** with three Linux distributions (arm64-v8a):
+- **Distro Store** with three Linux distributions (arm64-v8a), each installable
+  as multiple independent, user-named instances:
   - **Alpine 3.25.1** (~4 MB, `.tar.gz`, BusyBox + `apk`)
   - **Ubuntu Base 26.04.1** (~35 MB, `.tar.gz`, `apt` + `bash`)
   - **Debian 13 (trixie)** (~35 MB, `.tar.xz`, rootfs from `proot-distro`)
@@ -89,11 +90,12 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
     Teletype frontend when available and both `dialog` and `whiptail` are
     missing. Package questions remain visible. Use `unset DEBIAN_FRONTEND`
     to return to the distro's configured choice in the current shell.
-- **Per-distro storage and state** under `filesDir/distros/<id>` with a version
-  marker in `filesDir/meta/<id>.version`; install, open terminal, browse files,
-  and delete with confirmation per distro.
-  Catalog changes keep existing installations accessible. The displayed
-  catalog version describes the available download.
+- **Per-instance storage and state** under `filesDir/distros/<instance-id>` with
+  a version marker and persisted name in `filesDir/meta/`. Add multiple Alpines,
+  Debians, or Ubuntus; install, open terminal, browse files, rename, and delete
+  each independently. Catalog changes keep existing installations accessible.
+  Existing installs are migrated in place without moving rootfs data. The
+  displayed catalog version describes the available download.
   If ASL finds incomplete distro files, use **Browse files** to copy anything
   important to another location before using **Delete**. Deletion is permanent.
   See the [v0.6.4 audit](docs/AUDIT-0.6.4.md) for the scope of these changes.
@@ -132,24 +134,24 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   Cancel** actions. **Clear** empties the screen, scrollback, and persisted
   buffer.
 - **Sessions and background mode**:
-  - Each distro has an independent `TerminalRuntime` (process, emulator state,
+  - Each installation has an independent `TerminalRuntime` (process, emulator state,
     port forwards) in `TerminalRuntimeRegistry`.
-  - **Background: Off** is the default: leaving a terminal stops its
+  - **Background: Off** is the default: leaving an installation's terminal stops its
     foreground-only session.
-  - **Background: On** starts a foreground service that keeps that distro's
-    shell and port forwards alive and shows a per-distro ongoing notification
+  - **Background: On** starts a foreground service that keeps that installation's
+    shell and port forwards alive and shows a per-installation ongoing notification
     with **Stop session**. Android 13+ asks for notification permission.
-  - Tapping a distro notification switches the visible terminal to that distro
+  - Tapping an installation notification switches the visible terminal to that instance
     without killing other background sessions; the navigation replaces the
     current terminal back-stack entry.
   - Background mode reduces the chance of Android killing the session, but a
-    force stop or process kill still loses the live PTY. Each distro's main
+    force stop or process kill still loses the live PTY. Each installation's main
     terminal buffer (scrollback + screen) is persisted to app-private storage
     while running and restored on the next terminal start, so content stays
     until the explicit **Clear** button or shell `clear`/`reset` clears the
     scrollback. The alternate screen (for example `vim`, `less`, or `htop`) is
     not persisted.
-- **TCP port forwarding**: per-distro rules from an Android-side TCP port to a
+- **TCP port forwarding**: per-installation rules from an Android-side TCP port to a
   Linux-side port in PRoot's shared network namespace. Rules bind either
   `127.0.0.1` (device only) or `0.0.0.0` (local network, explicitly labelled);
   active forwards stay with a background session and stop with it. Half-closed
