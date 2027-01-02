@@ -15,6 +15,7 @@ class ProotCommandBuilder(
     private val androidStorageDir: File = File(filesDir, "android_storage"),
     private val additionalBinds: (String) -> List<Pair<String, String>> = { emptyList() },
     private val androidStorageDirectory: (instanceId: String) -> File = { androidStorageDir },
+    private val sharedDirectory: File = File(filesDir, "shared"),
 ) {
     val prootBinary: File get() = File(nativeLibraryDir, PROOT_LIBRARY)
     val loaderBinary: File get() = File(nativeLibraryDir, LOADER_LIBRARY)
@@ -83,14 +84,14 @@ class ProotCommandBuilder(
     ): List<String> = baseArguments(rootfsDir, workDir) + listOf(DEFAULT_SHELL, "-c", shellCommand)
 
     /**
-     * Base PRoot bind mounts. `/mnt/android_storage` points to shared storage
-     * when Android's explicit all-files access is enabled, otherwise to the
-     * app's private external-files directory. The rootfs destination is prepared
-     * by `RootfsExtractor.prepareRootfs`.
+     * Base PRoot bind mounts. Android storage selection is instance-specific;
+     * `/shared` always points to the common ASL shared directory. Guest paths
+     * are prepared by `RootfsExtractor.prepareRootfs`.
      */
     fun baseArguments(rootfsDir: File, workDir: String = DEFAULT_WORK_DIR): List<String> {
         val storageDirectory = androidStorageDirectory(rootfsDir.name)
         if (!storageDirectory.exists()) storageDirectory.mkdirs()
+        if (!sharedDirectory.exists()) sharedDirectory.mkdirs()
         val args = mutableListOf(
             prootBinary.absolutePath,
             "-r", rootfsDir.absolutePath,
@@ -99,6 +100,7 @@ class ProotCommandBuilder(
             "-b", "/sys",
             "-b", "${storageDirectory.absolutePath}:$GUEST_STORAGE_DIR",
             "-b", "${storageDirectory.absolutePath}:/storage",
+            "-b", "${sharedDirectory.absolutePath}:$GUEST_SHARED_DIR",
             "-w", workDir,
             "-0",
         )
@@ -137,6 +139,7 @@ class ProotCommandBuilder(
         const val BASH_SHELL = "/bin/bash"
         const val DEFAULT_WORK_DIR = "/root"
         const val GUEST_STORAGE_DIR = "/mnt/android_storage"
+        const val GUEST_SHARED_DIR = "/shared"
         const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     }
 }

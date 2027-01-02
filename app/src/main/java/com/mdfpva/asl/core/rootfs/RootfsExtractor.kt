@@ -128,7 +128,7 @@ class RootfsExtractor(
             throw IOException("The distribution root filesystem is unavailable.")
         }
         chmod(rootfsDir, 0b111_101_101)
-        listOf("root", "tmp", "dev", "dev/shm", "proc", "sys", "mnt/android_storage", "storage", "etc")
+        listOf("root", "tmp", "dev", "dev/shm", "proc", "sys", "mnt/android_storage", "storage", "shared", "etc")
             .forEach { relative ->
                 val dir = File(rootfsDir, relative)
                 ensureSafeParentDirs(rootfsDir, "$relative/.")
@@ -136,13 +136,21 @@ class RootfsExtractor(
             }
         // /tmp writable by everyone (sticky, as on a typical Linux system).
         chmod(File(rootfsDir, "tmp"), 0b1_111_111_111)
-        // Shortcut ~/storage -> /mnt/android_storage (bind mount created by PRoot).
+        // Home shortcuts point at the separate Android storage and common-share binds.
         val storageLink = File(rootfsDir, "root/storage").toPath()
         if (!Files.exists(storageLink) && !Files.isSymbolicLink(storageLink)) {
             try {
-                Os.symlink("/mnt/android_storage", storageLink.toString())
+                Files.createSymbolicLink(storageLink, java.nio.file.Paths.get("/mnt/android_storage"))
             } catch (_: Exception) {
                 // Without the symlink, /mnt/android_storage remains directly accessible.
+            }
+        }
+        val sharedLink = File(rootfsDir, "root/shared").toPath()
+        if (!Files.exists(sharedLink) && !Files.isSymbolicLink(sharedLink)) {
+            try {
+                Files.createSymbolicLink(sharedLink, java.nio.file.Paths.get("/shared"))
+            } catch (_: Exception) {
+                // Without the symlink, /shared remains directly accessible.
             }
         }
         // Public DNS for the MVP (Android does not expose /etc/resolv.conf to the app).

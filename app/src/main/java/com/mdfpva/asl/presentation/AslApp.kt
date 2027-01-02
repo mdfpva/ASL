@@ -65,12 +65,14 @@ internal object Routes {
     const val TERMINAL = "terminal/{distroId}"
     const val FILES = "files/{distroId}"
     const val TERMINAL_ARG = "distroId"
-    const val PHONE_FILES = "phone-files/{treeUri}"
+    const val PHONE_FILES = "phone-files/{treeUri}?rootName={rootName}"
     const val TREE_URI_ARG = "treeUri"
+    const val PHONE_ROOT_NAME_ARG = "rootName"
 
     fun terminal(distroId: String): String = "terminal/$distroId"
     fun files(distroId: String): String = "files/$distroId"
-    fun phoneFiles(treeUri: String): String = "phone-files/${Uri.encode(treeUri)}"
+    fun phoneFiles(treeUri: String, rootName: String): String =
+        "phone-files/${Uri.encode(treeUri)}?rootName=${Uri.encode(rootName)}"
 }
 
 internal enum class TerminalNavigationAction {
@@ -144,7 +146,7 @@ fun AslApp(
                 onAddPhoneFolder = explorerViewModel::addPhoneFolder,
                 onRemovePhoneFolder = explorerViewModel::removePhoneFolder,
                 onOpenPhoneFolder = { folder ->
-                    navController.navigate(Routes.phoneFiles(folder.uri)) { launchSingleTop = true }
+                    navController.navigate(Routes.phoneFiles(folder.uri, folder.name)) { launchSingleTop = true }
                 },
                 onOpenDistro = { distro ->
                     navController.navigate(Routes.files(distro.id)) { launchSingleTop = true }
@@ -341,10 +343,17 @@ fun AslApp(
             route = Routes.PHONE_FILES,
             arguments = listOf(
                 navArgument(Routes.TREE_URI_ARG) { type = NavType.StringType },
+                navArgument(Routes.PHONE_ROOT_NAME_ARG) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
             ),
         ) { backStackEntry ->
             val treeUri = backStackEntry.arguments?.getString(Routes.TREE_URI_ARG).orEmpty()
+            val rootName = backStackEntry.arguments?.getString(Routes.PHONE_ROOT_NAME_ARG)
             val root = container.phoneStorageRepository.rootInfo(treeUri)
+                ?.let { resolved -> rootName?.let { resolved.copy(name = it) } ?: resolved }
             if (root == null) {
                 SharedStorageUnavailableScreen {
                     if (!navController.popBackStack()) {

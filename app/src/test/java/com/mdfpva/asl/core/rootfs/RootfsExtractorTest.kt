@@ -52,6 +52,24 @@ class RootfsExtractorTest {
     }
 
     @Test
+    fun `preparation creates separate storage and always shared home shortcuts`() {
+        val root = tempDir("asl-shared-shortcuts")
+
+        RootfsExtractor().prepareRootfs(root, freshInstall = true)
+
+        assertTrue(Files.isSymbolicLink(File(root, "root/storage").toPath()))
+        assertEquals(
+            "/mnt/android_storage",
+            Files.readSymbolicLink(File(root, "root/storage").toPath()).toString(),
+        )
+        assertTrue(Files.isSymbolicLink(File(root, "root/shared").toPath()))
+        assertEquals(
+            "/shared",
+            Files.readSymbolicLink(File(root, "root/shared").toPath()).toString(),
+        )
+    }
+
+    @Test
     fun `preparation refuses linked configuration directories`() {
         val root = tempDir("asl-link")
         val outside = tempDir("asl-outside")

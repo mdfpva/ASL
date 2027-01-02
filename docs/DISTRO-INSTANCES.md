@@ -39,6 +39,10 @@ and unique within a distro family (case-insensitive).
   settings link uses the actual app package name so debug and release open
   their own permission page. Both `/storage` and `~/storage` point to the
   instance's selected storage bind.
+- `filesDir/shared` is always mounted in every Linux installation at `/shared`
+  and linked as `~/shared`. It is independent of Android permissions and each
+  instance's `/storage`. ASL Files labels it **ASL Shared · all Linux
+  installations**; per-instance roots are labeled **Linux storage · <name>**.
 - Existing catalog-ID routes and PRoot binds continue to refer to migrated
   legacy installations.
 
@@ -47,12 +51,12 @@ renames, same-family independent rootfs installs, parallel archive isolation,
 and per-instance deletion safety. Manual Android checks are still required
 before calling the feature fully verified.
 
-On 2027-01-02 the Standard unit suite completed with 155 tests, 0 failures,
+On 2027-01-02 the Standard unit suite completed with 157 tests, 0 failures,
 0 errors, and 1 optional offline-archive test skipped because its cache was not
 configured. `lintStandardDebug` completed with 0 errors and 41 warnings. The
 Standard debug APK is available at
 `/sdcard/Download/asl-multi-instance-test-debug.apk`
-(SHA-256 `66abe85a78aacd934f2603ecfd78768dff88fc51cbce5b618bd2f292cfe01b05`).
+(SHA-256 `734bf45d8ca388e654b329d636f0512c0e33750397af0326416c0c99f2871a9d`).
 No ADB device was attached, so UI, terminal, notification, storage and upgrade
 behavior still need on-device verification.
 
@@ -92,15 +96,16 @@ running sessions.
    shell still open.
 5. Enable background mode for two instances and verify notifications identify
    and stop the correct session independently.
-6. Restart ASL and confirm names, installations, and selected-folder binds
-   remain associated with the same stable IDs. Enable Android shared storage
-   for only one installation, restart its terminal, and confirm `/storage` and
-   `~/storage` expose shared storage only there; leave it off for the other
-   instance and confirm that instance remains on its private storage. Deletion
-   is intentionally excluded from this checklist to avoid accidental data loss;
-   test it only with a clearly disposable instance when separately agreed.
+6. Enable Android shared storage for only one installation, restart its
+   terminal, and confirm `/storage` and `~/storage` expose Android storage only
+   there; leave it off for another and confirm its app-private storage remains.
+7. In each installed distro, create a different named file under `~/shared`,
+   then verify every distro can see all of them at `/shared` and `~/shared`.
+   In ASL Files, confirm **ASL Shared · all Linux installations** shows those
+   files and **Linux storage · <name>** opens the correct instance's storage.
+8. Restart ASL and confirm names, shared files, per-instance storage settings,
+   and selected-folder binds remain associated correctly.
 
-An always-available shared directory across all Linux installations is a
-separate follow-up design. It is not part of the current per-instance Android
-storage bind and must not be simulated by enabling shared Android storage for
-every instance.
+Deletion is intentionally excluded from this checklist to avoid accidental
+data loss; test it only with a clearly disposable instance when separately
+agreed.

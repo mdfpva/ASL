@@ -106,6 +106,19 @@ class ProotCommandBuilderTest {
     }
 
     @Test
+    fun `binds one always shared directory for every distro instance`() {
+        val alpineA = File(filesDir, "distros/alpine-a")
+        val debian = File(filesDir, "distros/debian-1")
+        val commandA = builder.baseArguments(alpineA)
+        val commandDebian = builder.baseArguments(debian)
+        val sharedDirectory = File(filesDir, "shared")
+
+        assertTrue(commandA.contains("${sharedDirectory.absolutePath}:/shared"))
+        assertTrue(commandDebian.contains("${sharedDirectory.absolutePath}:/shared"))
+        assertTrue(sharedDirectory.isDirectory)
+    }
+
+    @Test
     fun `non-interactive command uses sh with c option`() {
         val cmd = builder.buildCommand(rootfs, "cat /etc/alpine-release")
         assertEquals(listOf("/bin/sh", "-c", "cat /etc/alpine-release"), cmd.takeLast(3))

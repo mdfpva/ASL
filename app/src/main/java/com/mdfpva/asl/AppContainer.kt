@@ -47,13 +47,11 @@ class AppContainer(context: Context) {
         TerminalHistoryStore(File(filesDir, "terminal_history"))
     }
 
-    /**
-     * Fallback directory shared with distros at `/mnt/android_storage` when
-     * optional all-files access is not enabled. With that access, the PRoot
-     * builder instead binds Android's shared-storage root at the same guest path.
-     */
+    /** Historical app-private base retained for migrated legacy installations. */
     val androidStorageDir: File
         get() = appContext.getExternalFilesDir(null) ?: File(filesDir, "android_storage")
+    val sharedDistroStorageDir: File
+        get() = File(filesDir, "shared")
 
     val nativeLibraryDir: File
         get() = File(appContext.applicationInfo.nativeLibraryDir.orEmpty())
@@ -63,25 +61,29 @@ class AppContainer(context: Context) {
             filesDir,
             nativeLibraryDir,
             androidStorageDir,
+            sharedDirectory = sharedDistroStorageDir,
             additionalBinds = { distroId ->
                 distroFolderMountRepository.forDistro(distroId)
                     .map { it.hostDirectory to it.guestDirectory }
             },
-            androidStorageDirectory = { instanceId ->
-                if (distroStorageAccessRepository.isSharedStorageEnabled(instanceId) &&
-                    appContext.resources.getBoolean(R.bool.feature_all_files_access) &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    Environment.isExternalStorageManager()
-                ) {
-                    Environment.getExternalStorageDirectory()
-                } else {
-                    distroStorageAccessRepository.privateStorageDirectory(
-                        instanceId,
-                        androidStorageDir,
-                    )
-                }
-            },
+            androidStorageDirectory = ::storageDirectoryForInstance,
         )
+    }
+
+    fun storageDirectoryForInstance(instanceId: String): File {
+        val directory = if (distroStorageAccessRepository.isSharedStorageEnabled(instanceId) &&
+            appContext.resources.getBoolean(R.bool.feature_all_files_access) &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            Environment.isExternalStorageManager()
+        ) {
+            Environment.getExternalStorageDirectory()
+        } else {
+            distroStorageAccessRepository.privateStorageDirectory(instanceId, androidStorageDir)
+        }
+        check(directory.isDirectory || directory.mkdirs()) {
+            "Could not prepare storage for this Linux installation."
+        }
+        return directory
     }
 
     val prootExecutor: ProotExecutor by lazy {

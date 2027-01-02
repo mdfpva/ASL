@@ -20,6 +20,8 @@ data class PhoneStorageRoot(
     val uri: String,
     val name: String,
     val isAppStorage: Boolean = false,
+    val isSharedByAllDistros: Boolean = false,
+    val isDistroStorage: Boolean = false,
 )
 
 data class PhoneStorageEntry(
@@ -41,21 +43,36 @@ class PhoneStorageRepository(context: Context) {
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val allFilesAccessSupported =
         appContext.resources.getBoolean(R.bool.feature_all_files_access)
+    val sharedDirectory: File = File(appContext.filesDir, "shared")
+    private val legacyStorageDirectory: File
+        get() = appContext.getExternalFilesDir(null) ?: File(appContext.filesDir, "android_storage")
 
     fun grantedRoots(): List<PhoneStorageRoot> = storedUris()
         .mapNotNull { uriString -> rootInfo(uriString) }
         .sortedBy { it.name.lowercase() }
         .let { roots ->
-            if (hasAllFilesAccess()) {
-                roots + sharedStorageRoots().map { directory ->
+            val shared = if (sharedDirectory.isDirectory || sharedDirectory.mkdirs()) {
+                PhoneStorageRoot(
+                    uri = sharedStorageUri(sharedDirectory),
+                    name = "ASL Shared · all Linux installations",
+                    isSharedByAllDistros = true,
+                )
+            } else {
+                null
+            }
+            val appStorage = PhoneStorageRoot(
+                uri = sharedStorageUri(legacyStorageDirectory),
+                name = "ASL legacy storage",
+                isAppStorage = true,
+            )
+            val androidRoots = if (hasAllFilesAccess()) {
+                sharedStorageRoots().map { directory ->
                     PhoneStorageRoot(sharedStorageUri(directory), sharedStorageName(directory))
                 }
             } else {
-                val privateDir = appContext.getExternalFilesDir(null)
-                if (privateDir == null) roots else listOf(
-                    PhoneStorageRoot(sharedStorageUri(privateDir), "ASL storage", isAppStorage = true),
-                ) + roots
+                emptyList()
             }
+            listOfNotNull(shared, appStorage) + androidRoots + roots
         }
 
     fun addTree(uri: Uri): Result<PhoneStorageRoot> = runCatching {
@@ -198,8 +215,15 @@ class PhoneStorageRepository(context: Context) {
         if (uriString.startsWith(FILE_URI_PREFIX)) {
             val root = file(uriString)
             if (!root.isDirectory || !root.canRead()) return@runCatching null
-            if (root == appContext.getExternalFilesDir(null)?.canonicalFile) {
-                return@runCatching PhoneStorageRoot(uriString, "ASL storage", isAppStorage = true)
+            if (root == sharedDirectory.canonicalFile) {
+                return@runCatching PhoneStorageRoot(
+                    uriString,
+                    "ASL Shared · all Linux installations",
+                    isSharedByAllDistros = true,
+                )
+            }
+            if (root == legacyStorageDirectory.canonicalFile) {
+                return@runCatching PhoneStorageRoot(uriString, "ASL legacy storage", isAppStorage = true)
             }
             return@runCatching PhoneStorageRoot(uriString, sharedStorageName(root))
         }
@@ -271,11 +295,15 @@ class PhoneStorageRepository(context: Context) {
         return entries.sortedWith(compareBy<PhoneStorageEntry> { !it.isDirectory }.thenBy { it.name.lowercase() })
     }
 
-    private fun allowedRoots(): List<File> = if (hasAllFilesAccess()) sharedStorageRoots()
-        else listOfNotNull(appContext.getExternalFilesDir(null))
+    private fun allowedRoots(): List<File> = buildList {
+        add(legacyStorageDirectory)
+        add(sharedDirectory)
+        if (hasAllFilesAccess()) addAll(sharedStorageRoots())
+    }
 
     internal fun isRoot(target: File): Boolean =
-        target == appContext.getExternalFilesDir(null)?.canonicalFile ||
+        target == legacyStorageDirectory.canonicalFile ||
+            target == sharedDirectory.canonicalFile ||
             allowedRoots().any { it.canonicalFile == target }
 
     internal fun file(uriString: String): File =
@@ -304,9 +332,9 @@ class PhoneStorageRepository(context: Context) {
 
     private fun sharedStorageName(directory: File): String =
         if (directory.canonicalFile == Environment.getExternalStorageDirectory().canonicalFile) {
-            "Shared storage"
+            "Android internal storage"
         } else {
-            "Removable storage · ${directory.name}"
+            "Android removable storage · ${directory.name}"
         }
 
     private fun sharedStorageUri(directory: File): String =

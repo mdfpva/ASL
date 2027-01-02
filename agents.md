@@ -26,7 +26,7 @@ ASL is a native Android app for choosing and running Linux distributions
 - Multiple named distro instances are implemented end to end in Standard:
   Distro Store create/install/rename/delete, independent rootfs and download
   paths, Explorer, terminal, notifications and mounts all use stable instance
-  IDs. Legacy catalog-ID installs are registered in place. 155 Standard tests
+  IDs. Legacy catalog-ID installs are registered in place. 157 Standard tests
   pass (one optional offline-archive test skipped); lint reports 0 errors and
   41 warnings. A debug APK is available for manual Android verification. See
   `docs/DISTRO-INSTANCES.md`. Do not bump a version or publish without approval.
@@ -240,12 +240,18 @@ proot \
 - The process environment includes `PROOT_TMP_DIR`, `PROOT_LOADER`,
   `HOME=/root`, `TERM=xterm-256color`, and a clean `PATH`.
 - Bind-mount destinations must exist inside the rootfs.
-- Android storage is mounted at `/mnt/android_storage`; `~/storage` is a
-  shortcut to it. With shared-storage access, Android shared storage is the
-  mount source; otherwise the app's private external-files directory is used.
-  The explorer exposes the latter as **ASL storage** for copying files to
-  and from SAF folders. Keep file operations confined to that root when
-  all-files access is unavailable. Copies do not sync with the original.
+- Instance Android storage is mounted at `/mnt/android_storage` and `/storage`;
+  `~/storage` is its shortcut. Android's all-files permission is app-wide, but
+  the PRoot bind is selected per stable instance ID. New named instances default
+  to their own app-private directory; migrated catalog installs preserve their
+  prior private path.
+- `filesDir/shared` is always mounted at `/shared` and linked as `~/shared` in
+  every distro. Keep it separate from per-instance `storage` and Android
+  shared storage. ASL Files labels them **ASL Shared · all Linux installations**,
+  **Linux storage · <instance name>**, and Android roots distinctly.
+- Phone storage file operations must allow the common shared directory plus
+  app-private and explicitly granted Android roots. Deletion must still reject
+  each root itself. Copies from SAF are independent, not live sync.
 - Persistent user-selected host-to-distro bind mounts are validated by
   `DistroFolderMountRepository`; new mounts require restarting the terminal.
 

@@ -27,8 +27,8 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   Restarting the terminal reuses recognized idle prompt lines. Both flavors
   support `htop` on Android devices that restrict `/proc/stat` and keep
   package configuration interactive on minimal Debian and Ubuntu systems.
-- Restart stopped terminal sessions, keep the prompt after Clear, and copy
-  files between Android folders and `~/storage` through **ASL storage**.
+- Restart stopped terminal sessions, keep the prompt after Clear, and exchange
+  files between instances through **ASL Shared** or Android folders.
 - Highlights since v0.6.0: all bundled native libraries and compatibility
   shims are compiled from checked-in sources at build time (no prebuilt ELF
   files), and the build is split into `standard` (GitHub/F-Droid) and `play`
@@ -116,6 +116,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   Store and disabled by default. Restart that installation's terminal after
   changing the bind. Persistent selected-folder PRoot binds are also
   instance-specific.
+- **ASL Shared**: one app-private folder is always mounted into every Linux
+  installation at `/shared` and `~/shared`, independent of Android storage
+  permissions. It is separate from each installation's `/storage` and
+  `~/storage`, and is visible in ASL Files as **ASL Shared · all Linux
+  installations**.
 - **Interactive terminal**: JNI PTY shim (`app/src/main/cpp/pty_shim.c`),
   `TerminalSession` on `Dispatchers.IO`, and `TerminalEmulator` (cursor grid,
   2,000-line scrollback, alternate screen `?1049h/l`, scroll regions, line and
@@ -187,9 +192,11 @@ If you find ASL useful, you can support its development through GitHub Sponsors:
   under Distro Store → Privacy policy. Android backup is disabled and ASL
   requests exclusion from device transfers. Export important files before
   uninstalling or switching phones.
-- **File exchange:** without all-files access, open **ASL storage** in the
-  explorer to access each installation's app-private `~/storage` directory. Copy and paste files
-  between that folder and Android folders selected in the system picker.
+- **File exchange:** use **ASL Shared · all Linux installations** for files
+  shared between Linux instances. Use **Linux storage · _installation name_**
+  for that instance's `/storage` and `~/storage`; it may be private app storage
+  or Android shared storage if enabled for that instance. Android roots and
+  user-selected folders have separate labels in the explorer.
   Copies are independent; live mounts and APK installation are unavailable
   in the Play flavor.
 - **Terminal:** use **Start session** after stopping a visible session.

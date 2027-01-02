@@ -107,10 +107,8 @@ fun ExplorerHomeScreen(
             ) {
                 item(key = "privacy-note") {
                     Text(
-                        if (uiState.phoneFolders.any { it.isAppStorage }) {
-                            "Copy files from selected folders to ASL storage to use them in ~/storage. " +
-                                "Selected Android folders cannot be mounted directly."
-                        } else "Browse distributions and Android folders you have granted access to.",
+                        "ASL Shared is available in every Linux installation at /shared and ~/shared. " +
+                            "Linux storage entries are installation-specific; selected SAF folders can be browsed here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -142,14 +140,19 @@ fun ExplorerHomeScreen(
                 }
 
                 item(key = "phone-heading") {
-                    SectionHeader("Phone folders")
+                    SectionHeader("Storage locations")
                 }
-                items(uiState.phoneFolders, key = { "phone-${it.uri}" }) { folder ->
+                items(uiState.phoneFolders, key = { "phone-${it.uri}-${it.name}" }) { folder ->
                     RootRow(
                         title = folder.name,
                         subtitle = when {
-                            folder.isAppStorage -> "~/storage · shared by all ASL distributions"
-                            folder.uri.startsWith("file://") -> "Android shared storage"
+                            folder.isSharedByAllDistros ->
+                                "Always shared by all Linux installations · /shared and ~/shared"
+                            folder.isDistroStorage ->
+                                "Storage for this installation · /storage and ~/storage"
+                            folder.isAppStorage ->
+                                "App-private storage retained for legacy installations"
+                            folder.uri.startsWith("file://") -> "Android shared storage on this device"
                             else -> "Android folder · user-selected"
                         },
                         leading = "▱",
